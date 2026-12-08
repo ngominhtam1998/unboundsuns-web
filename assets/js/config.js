@@ -7,11 +7,13 @@ window.UNBOUND_CONFIG = {
   brand: "UNBOUND SUNS",
   studio: "AetherForge Interactive",
   packageId: "com.aetherforge.unboundsuns",
-  supportEmail: "support@aetherforge-games.example",
+  supportEmail: "ngominhtam1998@gmail.com",
 
-  // Replace with your HTTPS API domain once SSL reverse proxy is enabled
-  // e.g. "https://api.unboundsuns.com" -> proxies to 14.225.87.188:5188
-  apiBase: "",
+  // Same-origin Cloudflare Pages Functions proxy (/health, /api/* -> Gdata 14.225.87.188:5188)
+  // Automatically works on https://unboundsuns.pages.dev, future https://unboundsuns.com, and GitHub Pages fallback
+  apiBase: (typeof window !== "undefined" && window.location && window.location.protocol === "https:" && !window.location.hostname.endsWith(".github.io"))
+    ? window.location.origin
+    : "https://unboundsuns.pages.dev",
 
   // Exact topology synced with Assets/Resources/OpenWorld/map_manifest.json
   shardInfo: {

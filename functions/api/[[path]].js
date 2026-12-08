@@ -1,0 +1,49 @@
+const UPSTREAM = "http://api-unboundsuns.14-225-87-188.sslip.io:5188";
+const ALLOWED_ORIGINS = new Set([
+  "https://unboundsuns.pages.dev",
+  "https://ngominhtam1998.github.io",
+  "https://unboundsuns.com",
+  "https://www.unboundsuns.com",
+]);
+
+function corsHeaders(req) {
+  const origin = req.headers.get("Origin") || "";
+  const headers = new Headers();
+  if (ALLOWED_ORIGINS.has(origin)) {
+    headers.set("Access-Control-Allow-Origin", origin);
+    headers.set("Vary", "Origin");
+  }
+  headers.set("Access-Control-Allow-Methods", "GET, POST, PUT, PATCH, DELETE, OPTIONS");
+  headers.set("Access-Control-Allow-Headers", "Content-Type, Authorization, X-Signature");
+  return headers;
+}
+
+export async function onRequest(context) {
+  const req = context.request;
+  if (req.method === "OPTIONS") {
+    return new Response(null, { status: 204, headers: corsHeaders(req) });
+  }
+
+  const incomingUrl = new URL(req.url);
+  const targetUrl = `${UPSTREAM}${incomingUrl.pathname}${incomingUrl.search}`;
+
+  const fwdHeaders = new Headers();
+  for (const h of ["content-type", "authorization", "accept", "x-signature"]) {
+    const v = req.headers.get(h);
+    if (v) fwdHeaders.set(h, v);
+  }
+  const clientIp = req.headers.get("CF-Connecting-IP");
+  if (clientIp) fwdHeaders.set("X-Forwarded-For", clientIp);
+
+  const hasBody = req.method !== "GET" && req.method !== "HEAD";
+  const resp = await fetch(targetUrl, {
+    method: req.method,
+    headers: fwdHeaders,
+    body: hasBody ? await req.arrayBuffer() : undefined,
+  });
+
+  const outHeaders = new Headers(resp.headers);
+  for (const [k, v] of corsHeaders(req).entries()) outHeaders.set(k, v);
+  outHeaders.set("Cache-Control", "no-store");
+  return new Response(resp.body, { status: resp.status, headers: outHeaders });
+}

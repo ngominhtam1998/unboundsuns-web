@@ -156,10 +156,10 @@
           <div class="panel-box" style="padding:18px;border-color:rgba(56,232,255,0.34)">
             <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap">
               <div>
-                <strong style="font-family:var(--font-display);font-size:1.02rem;display:block">ANDROID (GOOGLE PLAY CLOSED BETA)</strong>
-                <span style="color:var(--text-secondary);font-size:0.86rem">Android 12+ (ARM64) · Native Touch Controls · Google Play Billing</span>
+                <strong style="font-family:var(--font-display);font-size:1.02rem;display:block">ANDROID (TAPTAP GLOBAL)</strong>
+                <span style="color:var(--text-secondary);font-size:0.86rem">Android 12+ (ARM64) · Native Touch Controls · Live Global Shard</span>
               </div>
-              <a href="support.html#beta-access" class="btn btn-cyan btn-sm">Join Closed Beta</a>
+              <a href="https://www.taptap.io/app/34309998" target="_blank" rel="noopener" class="btn btn-cyan btn-sm">Download on TapTap</a>
             </div>
           </div>
           <div class="panel-box" style="padding:18px;border-color:rgba(240,185,86,0.34)">
