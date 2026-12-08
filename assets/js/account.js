@@ -26,7 +26,7 @@
           <div class="dossier-row"><span>HTTPS API Bridge</span><strong style="color:var(--gold-bright)">Awaiting Custom Domain SSL</strong></div>
         </div>
         <div style="font-size:0.84rem;color:var(--text-muted)">
-          Once your custom domain points an HTTPS reverse proxy (e.g. <code>https://api.yourdomain.com</code>) to <code>45.115.16.144:5188</code>, set <code>apiBase</code> in <code>assets/js/config.js</code> to enable live browser sign-in and live telemetry.
+          Once your custom domain points an HTTPS reverse proxy (e.g. <code>https://api.yourdomain.com</code>) to <code>14.225.87.188:5188</code>, set <code>apiBase</code> in <code>assets/js/config.js</code> to enable live browser sign-in and live telemetry.
         </div>
       `;
     } else {

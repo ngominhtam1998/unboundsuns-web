@@ -28,7 +28,7 @@ Official AAA web portal for **Unbound Suns** (`com.aetherforge.unboundsuns`) by 
 3. Copy **Public Token** (`Integrations → API Keys`) + 9 **Package IDs** dán vào [assets/js/config.js](assets/js/config.js) và đổi `tebex.mode: "live"`.
 4. Trên Tebex Panel (`Developers → Webhooks → Endpoints`):
    - Thêm Webhook URL: `https://api.yourdomain.com/api/billing/tebex/webhook` (chọn sự kiện `payment.completed`, `payment.disputed`, `payment.refunded`).
-   - Copy **Webhook Secret** và gắn vào `/etc/systemd/system/unboundsuns-trial.service` trên VPS `45.115.16.144`:
+   - Copy **Webhook Secret** và gắn vào `/etc/systemd/system/unboundsuns-trial.service` trên VPS `14.225.87.188`:
      ```ini
      Environment=UNBOUNDSUNS_TEBEX_WEBHOOK_SECRET=<YOUR_TEBEX_WEBHOOK_SECRET>
      Environment=UNBOUNDSUNS_TEBEX_PRODUCT_MAP={"<pkg_id_1>":"citadel_pack_starter","<pkg_id_2>":"citadel_vip_pass_30d",...}

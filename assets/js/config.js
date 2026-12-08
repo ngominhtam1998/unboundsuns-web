@@ -10,7 +10,7 @@ window.UNBOUND_CONFIG = {
   supportEmail: "support@aetherforge-games.example",
 
   // Replace with your HTTPS API domain once SSL reverse proxy is enabled
-  // e.g. "https://api.unboundsuns.com" -> proxies to 45.115.16.144:5188
+  // e.g. "https://api.unboundsuns.com" -> proxies to 14.225.87.188:5188
   apiBase: "",
 
   // Exact topology synced with Assets/Resources/OpenWorld/map_manifest.json
@@ -23,7 +23,7 @@ window.UNBOUND_CONFIG = {
     stationCount: 16,      // 11 Blue Safe Citadels + 5 Yellow Outpost Citadels
     landmarkCount: 24,     // 6 Portals + 6 Ore Belts + 6 Wrecks + 6 Boss Hazards
     zonePilotCap: 100,
-    httpEndpoint: "http://45.115.16.144:5188",
+    httpEndpoint: "http://14.225.87.188:5188",
     udpPort: 27777,
     protocolVersion: 2
   },
