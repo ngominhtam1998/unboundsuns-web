@@ -1,4 +1,5 @@
 const UPSTREAM = "http://api-unboundsuns.14-225-87-188.sslip.io:5188";
+const EXCLUDED_COUNTRIES = new Set(["VN"]);
 const ALLOWED_ORIGINS = new Set([
   "https://unboundsuns.pages.dev",
   "https://ngominhtam1998.github.io",
@@ -7,6 +8,7 @@ const ALLOWED_ORIGINS = new Set([
 ]);
 
 const ALLOWED_PATHS = new Set([
+  "/api/region",
   "/api/auth/login",
   "/api/auth/register",
   "/api/auth/logout",
@@ -38,10 +40,36 @@ export async function onRequest(context) {
 
   const incomingUrl = new URL(req.url);
   const path = incomingUrl.pathname.replace(/\/+$/, "").toLowerCase();
+  const country = String(req.cf?.country || "XX").toUpperCase();
+  const restricted = EXCLUDED_COUNTRIES.has(country);
+
+  if (path === "/api/region") {
+    return new Response(JSON.stringify({ country, restricted }), {
+      status: 200,
+      headers: {
+        "Content-Type": "application/json",
+        "Cache-Control": "no-store",
+        ...Object.fromEntries(corsHeaders(req).entries()),
+      },
+    });
+  }
+
   if (!ALLOWED_PATHS.has(path)) {
     return new Response(JSON.stringify({ code: "forbidden", message: "Endpoint not exposed on public web proxy." }), {
       status: 403,
       headers: { "Content-Type": "application/json", ...Object.fromEntries(corsHeaders(req).entries()) },
+    });
+  }
+
+  // Enforce Vietnam exclusion at Cloudflare Edge on web account registration
+  if (restricted && path === "/api/auth/register") {
+    return new Response(JSON.stringify({ code: "region_unavailable", message: "Unbound Suns is not available in your region." }), {
+      status: 451,
+      headers: {
+        "Content-Type": "application/json",
+        "Cache-Control": "no-store",
+        ...Object.fromEntries(corsHeaders(req).entries()),
+      },
     });
   }
 

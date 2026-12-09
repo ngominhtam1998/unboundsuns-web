@@ -26,6 +26,29 @@
 
   let linkedPilot = localStorage.getItem("unboundsuns_webshop_pilot") || "";
   if (pilotInput && linkedPilot) pilotInput.value = linkedPilot;
+  let regionRestricted = false;
+  let detectedCountry = "";
+
+  // Enforce Cloudflare Edge regional check (exclude Vietnam from web checkout)
+  (async function checkRegion() {
+    const base = (cfg.apiBase || "").replace(/\/$/, "");
+    if (!base) return;
+    try {
+      const r = await fetch(`${base}/api/region`, { cache: "no-store" });
+      if (!r.ok) return;
+      const d = await r.json();
+      detectedCountry = String(d.country || "");
+      regionRestricted = !!d.restricted;
+      if (regionRestricted && returnBanner && !returnBanner.textContent.trim()) {
+        returnBanner.className = "status-msg show err";
+        returnBanner.innerHTML = "<strong>Region Restricted:</strong> Unbound Suns and its Official Web Shop are not available in Vietnam.";
+      }
+      if (regionRestricted) {
+        renderBundles();
+        renderGoldPacks();
+      }
+    } catch (_) {}
+  })();
 
   function escapeHtml(str) {
     return String(str).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -103,7 +126,7 @@
               </div>
               <div class="shop-price">$${b.priceUsd.toFixed(2)} <span style="font-size:0.75rem;color:var(--text-muted)">USD</span></div>
             </div>
-            <button type="button" class="btn ${b.highlight ? "btn-gold" : "btn-cyan"} btn-sm" data-buy-sku="${b.sku}">${tebex.mode === "live" && tebex.publicToken ? "Checkout via Tebex" : "Early Access Preview"}</button>
+            <button type="button" class="btn ${b.highlight ? "btn-gold" : "btn-cyan"} btn-sm" data-buy-sku="${b.sku}" ${regionRestricted ? "disabled" : ""}>${regionRestricted ? "Unavailable in Region" : (tebex.mode === "live" && tebex.publicToken ? "Checkout via Tebex" : "Early Access Preview")}</button>
           </div>
         </article>
       `;
@@ -137,7 +160,7 @@
               </div>
               <div class="shop-price">$${g.priceUsd.toFixed(2)}</div>
             </div>
-            <button type="button" class="btn ${g.popular ? "btn-gold" : "btn-cyan"} btn-sm" data-buy-sku="${g.sku}">${tebex.mode === "live" && tebex.publicToken ? "Checkout via Tebex" : "Early Access Preview"}</button>
+            <button type="button" class="btn ${g.popular ? "btn-gold" : "btn-cyan"} btn-sm" data-buy-sku="${g.sku}" ${regionRestricted ? "disabled" : ""}>${regionRestricted ? "Unavailable in Region" : (tebex.mode === "live" && tebex.publicToken ? "Checkout via Tebex" : "Early Access Preview")}</button>
           </div>
         </article>
       `;
@@ -154,7 +177,7 @@
       ? bundle.perks.join(" · ")
       : `${(gold.baseGold + (isFirst ? gold.baseGold : gold.repeatBonus)).toLocaleString()} Total Gold + ${gold.seals.toLocaleString()} Sovereign Seals (◊)`;
     const tebexPackageId = (tebex.packages && tebex.packages[sku]) || "";
-    const isLiveReady = tebex.mode === "live" && !!tebex.publicToken && !!tebexPackageId;
+    const isLiveReady = !regionRestricted && tebex.mode === "live" && !!tebex.publicToken && !!tebexPackageId;
     return { item, bundle, gold, deliverySummary, tebexPackageId, isLiveReady, saved: (item.inAppUsd - item.priceUsd).toFixed(2) };
   }
 
@@ -264,6 +287,11 @@
       e.preventDefault();
       form.querySelectorAll(".field-err").forEach((el) => (el.textContent = ""));
       if (elErr) { elErr.className = "status-msg err"; elErr.textContent = ""; }
+
+      if (regionRestricted) {
+        showErr("Purchases are not available in Vietnam.");
+        return;
+      }
 
       if (!elAgree.checked) {
         showErr("Please accept the Terms of Service and region confirmation to proceed.");
