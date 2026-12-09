@@ -36,27 +36,13 @@ window.UNBOUND_CONFIG = {
     pcDownload: "#play-modal"
   },
 
-  // Official Standalone Web Shop powered by TEBEX Headless API (Individual Account)
-  // Fill in your Tebex Public Token & 9 numeric Package IDs from https://creator.tebex.io
-  // Set mode: "live" to launch real Tebex Hosted Checkout (Visa/Mastercard/130+ global methods).
-  tebex: {
-    mode: "sandbox", // "sandbox" | "live"
-    headlessApiBase: "https://headless.tebex.io/api",
-    publicToken: "", // e.g. "t1234-abcdef1234567890..." (Creator Panel -> Integrations -> API Keys -> Public Token)
+  // Official Standalone Web Shop powered by POLAR (Global Merchant of Record · USD · VN Excluded)
+  // Server-side checkout session creation (POST /api/billing/polar/checkout) keeps all API keys off the client.
+  polar: {
+    mode: "live", // "live" | "disabled"
+    organization: "unboundsuns",
     webDiscountPercent: 30,
     currency: "USD",
-    excludedRegions: ["VN"],
-    // Map each UnboundSuns.Server SKU to its Tebex Package ID created in your personal Tebex Store
-    packages: {
-      citadel_pack_starter: "",
-      citadel_vip_pass_30d: "",
-      citadel_pack_commander: "",
-      citadel_gold_60: "",
-      citadel_gold_300: "",
-      citadel_gold_600: "",
-      citadel_gold_1500: "",
-      citadel_gold_3200: "",
-      citadel_gold_6500: ""
-    }
+    excludedRegions: ["VN"]
   }
 };
