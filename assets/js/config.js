@@ -25,8 +25,6 @@ window.UNBOUND_CONFIG = {
     stationCount: 16,      // 11 Blue Safe Citadels + 5 Yellow Outpost Citadels
     landmarkCount: 24,     // 6 Portals + 6 Ore Belts + 6 Wrecks + 6 Boss Hazards
     zonePilotCap: 100,
-    httpEndpoint: "http://14.225.87.188:5188",
-    udpPort: 27777,
     protocolVersion: 2
   },
 

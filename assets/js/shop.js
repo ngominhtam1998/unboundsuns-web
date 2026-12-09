@@ -103,7 +103,7 @@
               </div>
               <div class="shop-price">$${b.priceUsd.toFixed(2)} <span style="font-size:0.75rem;color:var(--text-muted)">USD</span></div>
             </div>
-            <button type="button" class="btn ${b.highlight ? "btn-gold" : "btn-cyan"} btn-sm" data-buy-sku="${b.sku}">Checkout via Tebex</button>
+            <button type="button" class="btn ${b.highlight ? "btn-gold" : "btn-cyan"} btn-sm" data-buy-sku="${b.sku}">${tebex.mode === "live" && tebex.publicToken ? "Checkout via Tebex" : "Early Access Preview"}</button>
           </div>
         </article>
       `;
@@ -137,7 +137,7 @@
               </div>
               <div class="shop-price">$${g.priceUsd.toFixed(2)}</div>
             </div>
-            <button type="button" class="btn ${g.popular ? "btn-gold" : "btn-cyan"} btn-sm" data-buy-sku="${g.sku}">Checkout via Tebex</button>
+            <button type="button" class="btn ${g.popular ? "btn-gold" : "btn-cyan"} btn-sm" data-buy-sku="${g.sku}">${tebex.mode === "live" && tebex.publicToken ? "Checkout via Tebex" : "Early Access Preview"}</button>
           </div>
         </article>
       `;
@@ -167,12 +167,12 @@
     modalBody.innerHTML = `
       <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px;padding-right:46px">
         <div class="eyebrow gold">TEBEX GLOBAL CHECKOUT</div>
-        <span class="card-brand-pill">${isLiveReady ? "TEBEX LIVE" : "TEBEX SANDBOX"}</span>
+        <span class="card-brand-pill">${isLiveReady ? "TEBEX LIVE" : "EARLY ACCESS"}</span>
       </div>
 
       ${!isLiveReady ? `
-        <div class="status-msg info show" style="margin-top:0;margin-bottom:16px;font-size:0.84rem">
-          <strong>Tebex Headless Integration Ready:</strong> Paste your personal Tebex <code>publicToken</code> + 9 Package IDs in <code>assets/js/config.js</code> and set <code>mode: "live"</code> to redirect straight to Tebex Hosted Checkout (Visa / Mastercard / Apple Pay / 130+ methods with free Chargeback Protection).
+        <div class="status-msg info show" style="margin-top:0;margin-bottom:16px;font-size:0.86rem">
+          <strong>Direct Web Store Opening Soon:</strong> Live Tebex checkout is currently finalizing merchant verification for Global Early Access. No charge can be made yet — pilots can earn Gold free in-game through Quests and Daily Check-In!
         </div>
       ` : ""}
 
@@ -229,8 +229,8 @@
 
           <div id="co-error" class="status-msg err" style="margin:0 0 14px"></div>
 
-          <button type="submit" class="btn btn-gold" style="width:100%" id="co-submit-btn">
-            ${isLiveReady ? `Continue to Tebex Hosted Checkout ($${item.priceUsd.toFixed(2)} USD)` : `Simulate Tebex Basket & Checkout ($${item.priceUsd.toFixed(2)} USD)`}
+          <button type="submit" class="btn btn-gold" style="width:100%" id="co-submit-btn" ${isLiveReady ? "" : "disabled"}>
+            ${isLiveReady ? `Continue to Tebex Hosted Checkout ($${item.priceUsd.toFixed(2)} USD)` : `Web Checkout Opening Soon ($${item.priceUsd.toFixed(2)} USD)`}
           </button>
 
           <div style="margin-top:12px;text-align:center;font-size:0.79rem;color:var(--text-muted)">

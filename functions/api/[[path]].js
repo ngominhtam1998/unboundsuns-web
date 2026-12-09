@@ -6,6 +6,18 @@ const ALLOWED_ORIGINS = new Set([
   "https://www.unboundsuns.com",
 ]);
 
+const ALLOWED_PATHS = new Set([
+  "/api/auth/login",
+  "/api/auth/register",
+  "/api/auth/logout",
+  "/api/me",
+  "/api/feedback",
+  "/api/catalog",
+  "/api/gold/quote",
+  "/api/world/hotspots",
+  "/api/billing/tebex/webhook",
+]);
+
 function corsHeaders(req) {
   const origin = req.headers.get("Origin") || "";
   const headers = new Headers();
@@ -13,7 +25,7 @@ function corsHeaders(req) {
     headers.set("Access-Control-Allow-Origin", origin);
     headers.set("Vary", "Origin");
   }
-  headers.set("Access-Control-Allow-Methods", "GET, POST, PUT, PATCH, DELETE, OPTIONS");
+  headers.set("Access-Control-Allow-Methods", "GET, POST, OPTIONS");
   headers.set("Access-Control-Allow-Headers", "Content-Type, Authorization, X-Signature");
   return headers;
 }
@@ -25,6 +37,14 @@ export async function onRequest(context) {
   }
 
   const incomingUrl = new URL(req.url);
+  const path = incomingUrl.pathname.replace(/\/+$/, "").toLowerCase();
+  if (!ALLOWED_PATHS.has(path)) {
+    return new Response(JSON.stringify({ code: "forbidden", message: "Endpoint not exposed on public web proxy." }), {
+      status: 403,
+      headers: { "Content-Type": "application/json", ...Object.fromEntries(corsHeaders(req).entries()) },
+    });
+  }
+
   const targetUrl = `${UPSTREAM}${incomingUrl.pathname}${incomingUrl.search}`;
 
   const fwdHeaders = new Headers();
