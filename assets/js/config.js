@@ -9,8 +9,8 @@ window.UNBOUND_CONFIG = {
   packageId: "com.aetherforge.unboundsuns",
   supportEmail: "ngominhtam1998@gmail.com",
 
-  // Same-origin Cloudflare Pages Functions proxy (/health, /api/* -> Gdata 14.225.87.188:5188)
-  // Automatically works on https://unboundsuns.pages.dev, future https://unboundsuns.com, and GitHub Pages fallback
+  // Same-origin Cloudflare Pages Functions HTTPS API proxy (/health, /api/*)
+  // Automatically works on https://unboundsuns.pages.dev, future custom domain, and GitHub Pages fallback
   apiBase: (typeof window !== "undefined" && window.location && window.location.protocol === "https:" && !window.location.hostname.endsWith(".github.io"))
     ? window.location.origin
     : "https://unboundsuns.pages.dev",
