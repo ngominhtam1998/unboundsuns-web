@@ -1,38 +1,27 @@
-# UNBOUND SUNS — Official Game Portal & Tebex Web Shop (−30% Global USD)
+# UNBOUND SUNS — Official Game Portal & Polar Web Shop (−30% Global USD)
 
-Official AAA web portal for **Unbound Suns** (`com.aetherforge.unboundsuns`) by **AetherForge Interactive**.
+Official web portal for **Unbound Suns** (`com.aetherforge.unboundsuns`) by **AetherForge Interactive**, deployed exclusively on **Cloudflare Pages** (`https://unboundsuns.pages.dev`) with whole-site edge regional enforcement.
 
-## Live Features (100% Audited Against Unity & Server Codebase)
-- **Cinematic Space Hero (`index.html`)**: High-res Dyson Halo key art layered with a Three.js r164 WebGL additive starfield & orbital solar ring, showcasing the real apex **T5 Abyssal Dreadnought** (`fns7.png`).
-- **Exact 21×17 Galactic Sector Matrix Star Chart**: Built 1-to-1 from `Assets/Resources/OpenWorld/map_manifest.json` & `OpenWorldWorldMapRenderer.cs` (**349 sectors**, **656 warp routes**, **16 Orbital Citadels**, **24 Tactical Landmarks** = 6 Portals + 6 Ore Belts + 6 Wrecks + 6 Boss Hazards, and the animated **3×3 Central PK Zone** at `J8–L10` with 12 port anchors + live shortest-path route plotter from **Hearthwell (A1)**).
-- **Interactive Citadel Fleet Hangar**: All **5 real playable progression warships** (`T1 Frontier Frigate` → `T2 Scout Interceptor` → `T3 Vanguard Corvette` → `T4 Heavy War Cruiser` → `T5 Abyssal Dreadnought`) matching `OpenWorldCitadelRules.cs` sprites, crafting recipes, and Armada Crest redemptions.
-- **Four Security Frontiers & Sovereign Banners**: Exact PvP rules (including Yellow Zone `8% durability + 10% ore scatter`), exact server PvE payouts (`120S` → `1,600S` mob & `900S` → `12,000S` boss), and all 3 server-audited banners.
-- **Standalone Tebex Global USD Web Shop (`shop.html`, −30% vs In-App Store)**:
+## Live Features (Audited Against Unity & Server Codebase)
+- **Cinematic Space Hero (`index.html`)**: High-res Dyson Halo key art layered with a Three.js r164 WebGL additive starfield & orbital solar ring, showcasing the apex **T5 Abyssal Dreadnought** (`fns7.png`).
+- **Exact 21×17 Galactic Sector Matrix Star Chart**: Built 1-to-1 from `Assets/Resources/OpenWorld/map_manifest.json` & `OpenWorldWorldMapRenderer.cs` (**349 sectors**, **656 warp routes**, **16 Orbital Citadels**, **24 Tactical Landmarks**, and the animated **3×3 Central PK Zone** at `J8–L10` with shortest-path route plotter from **Hearthwell (A1)**).
+- **Interactive Citadel Fleet Hangar**: All **5 playable progression warships** (`T1 Frontier Frigate` → `T5 Abyssal Dreadnought`) matching `OpenWorldCitadelRules.cs` sprites, crafting recipes, and Armada Crest redemptions.
+- **Four Security Frontiers & Sovereign Banners**: Exact PvP rules (Blue safe, Yellow knockdown `8% durability + 10% ore scatter`, Red/Black full-loot), exact server PvE payouts, and all 3 server-audited banners.
+- **Standalone Polar Global USD Web Shop (`shop.html`, −30% vs In-App Store)**:
   - All **9 official Citadel SKUs** priced **~30% lower** than mobile store pricing (`$0.69` – `$69.99` USD).
-  - Official **Tebex Headless API** (`POST /accounts/{token}/baskets` → `POST /baskets/{ident}/packages` → Tebex Hosted Checkout with Visa, Mastercard, Apple Pay, Google Pay, Paysafecard & 130+ global methods + free Chargeback Protection).
-  - Real cryptographic backend webhook on `UnboundSuns.Server` (`POST /api/billing/tebex/webhook` verifying Tebex two-step SHA-256 + HMAC-SHA256 `X-Signature`, `validation.webhook` handshake, idempotent SQLite credit, and `payment.disputed` anomaly logging).
-- **Google Play Console Compliance Pages (`privacy.html`, `terms.html`, `support.html`)**: Public HTTPS Privacy Policy & 7-day Data Deletion SLA ready for Play Console.
+  - Official **Polar Merchant of Record** server-side Checkout (`POST /api/billing/polar/checkout` → Polar Hosted Checkout with Visa, Mastercard, Apple Pay & Google Pay, global tax compliance).
+  - Cryptographic backend webhook on `UnboundSuns.Server` (`POST /api/billing/polar/webhook` verifying Standard Webhooks HMAC-SHA256 signature, idempotent SQLite credit, and automatic refund clawback).
+- **Compliance & Regional Controls (`functions/_middleware.js`, `_headers`, `privacy.html`, `terms.html`, `support.html`)**:
+  - Whole-site Cloudflare Edge geo-block (`HTTP 451`) for Vietnam across all pages and API routes (exempting only `POST /api/billing/polar/webhook`), backed by server-side VN IP enforcement on `UnboundSuns.Server`.
+  - Strict security headers (`HSTS`, `CSP`, `X-Frame-Options: DENY`, `Referrer-Policy`, `Permissions-Policy`).
+  - Public Privacy Policy & 7-day Data Deletion SLA (`ngominhtam1998@gmail.com`).
 
----
-
-## Checklist Go-Live (Tên Miền + Tebex Cá Nhân Rút Thẳng Bank VN)
-
-### 1. Gắn Tên Miền + Chặn 100% Việt Nam ở Cloudflare WAF
-1. Thêm file `CNAME` vào gốc repo (ví dụ `unboundsuns.com`) và trỏ 4 bản ghi `A` (Cloudflare Proxied) tới GitHub Pages: `185.199.108.153`, `185.199.109.153`, `185.199.110.153`, `185.199.111.153`.
-2. Trên **Cloudflare → Security → WAF → Custom rules**:
-   - Tạo rule: `(ip.geoip.country eq "VN" and http.request.uri.path contains "/shop")` (hoặc toàn site `(ip.geoip.country eq "VN")`) → **Block**.
-
-### 2. Kích Hoạt Tebex Cá Nhân (Nhận Visa/Mastercard Quốc Tế, Rút Thẳng Bank VN)
-1. Đăng ký tài khoản cá nhân tại https://creator.tebex.io (chọn **Custom / Headless Webstore**, thiết lập rút tiền **Local Bank Transfer về bank VN**, không cần PayPal).
-2. Tạo đúng 9 gói sản phẩm trong Tebex với giá giảm 30% (`$1.39`, `$10.49`, `$20.99`, `$0.69`, `$3.49`, `$6.99`, `$17.49`, `$34.99`, `$69.99`).
-3. Copy **Public Token** (`Integrations → API Keys`) + 9 **Package IDs** dán vào [assets/js/config.js](assets/js/config.js) và đổi `tebex.mode: "live"`.
-4. Trên Tebex Panel (`Developers → Webhooks → Endpoints`):
-   - Thêm Webhook URL: `https://api.yourdomain.com/api/billing/tebex/webhook` (chọn sự kiện `payment.completed`, `payment.disputed`, `payment.refunded`).
-   - Copy **Webhook Secret** và gắn vào `/etc/systemd/system/unboundsuns-trial.service` trên VPS `14.225.87.188`:
-     ```ini
-     Environment=UNBOUNDSUNS_TEBEX_WEBHOOK_SECRET=<YOUR_TEBEX_WEBHOOK_SECRET>
-     Environment=UNBOUNDSUNS_TEBEX_PRODUCT_MAP={"<pkg_id_1>":"citadel_pack_starter","<pkg_id_2>":"citadel_vip_pass_30d",...}
-     ```
-   - Chạy `sudo systemctl daemon-reload && sudo systemctl restart unboundsuns-trial`.
-
-> **Lưu ý Google Play Policy**: Không đặt link trỏ tới `shop.html` ở bên trong bản APK/AAB nộp Google Play để giữ 0% phí cho toàn bộ giao dịch Web Shop Tebex độc lập.
+## Server Configuration (Gdata Cloud)
+Configure Polar credentials via a root-only systemd drop-in (`/etc/systemd/system/unboundsuns-trial.service.d/polar.conf` — never commit secrets to git):
+```ini
+[Service]
+Environment=UNBOUNDSUNS_POLAR_ACCESS_TOKEN=<YOUR_POLAR_ACCESS_TOKEN>
+Environment=UNBOUNDSUNS_POLAR_WEBHOOK_SECRET=<YOUR_POLAR_WEBHOOK_SECRET>
+Environment=UNBOUNDSUNS_POLAR_PRODUCT_MAP={"<polar_product_id>":"citadel_pack_starter",...}
+```
+> **Note**: Do NOT host duplicate static mirrors on GitHub Pages (which lacks edge geo-blocking). Always serve exclusively from Cloudflare Pages (`https://unboundsuns.pages.dev`).

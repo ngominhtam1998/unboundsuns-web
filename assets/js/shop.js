@@ -15,7 +15,7 @@
 
   const bundlesEl = document.getElementById("shop-bundles");
   const goldEl = document.getElementById("shop-gold");
-  const returnBanner = document.getElementById("tebex-return-banner");
+  const returnBanner = document.getElementById("polar-return-banner");
   const firstTimeToggle = document.getElementById("first-time-toggle");
   const pilotInput = document.getElementById("pilot-bind-input");
   const pilotBtn = document.getElementById("pilot-bind-btn");
@@ -54,7 +54,7 @@
   (function handleReturnParams() {
     if (!returnBanner) return;
     const params = new URLSearchParams(window.location.search);
-    const status = params.get("polar") || params.get("tebex");
+    const status = params.get("polar");
     const sku = params.get("sku") || "";
     const pilot = params.get("pilot") || linkedPilot;
     if (status === "complete") {

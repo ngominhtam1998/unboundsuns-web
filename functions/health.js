@@ -1,9 +1,7 @@
 const UPSTREAM = "http://api-unboundsuns.14-225-87-188.sslip.io:5188";
+const EXCLUDED_COUNTRIES = new Set(["VN"]);
 const ALLOWED_ORIGINS = new Set([
   "https://unboundsuns.pages.dev",
-  "https://ngominhtam1998.github.io",
-  "https://unboundsuns.com",
-  "https://www.unboundsuns.com",
 ]);
 
 function corsHeaders(req) {
@@ -19,15 +17,30 @@ function corsHeaders(req) {
 }
 
 export async function onRequest(context) {
-  if (context.request.method === "OPTIONS") {
-    return new Response(null, { status: 204, headers: corsHeaders(context.request) });
+  const req = context.request;
+  const country = String(req.cf?.country || "XX").toUpperCase();
+  if (EXCLUDED_COUNTRIES.has(country)) {
+    return new Response(JSON.stringify({ code: "region_unavailable", country, restricted: true, message: "Unbound Suns is not available in Vietnam." }), {
+      status: 451,
+      headers: {
+        "Content-Type": "application/json; charset=utf-8",
+        "Cache-Control": "no-store, private",
+        "Vary": "CF-IPCountry",
+        "X-Content-Type-Options": "nosniff",
+        ...Object.fromEntries(corsHeaders(req).entries()),
+      },
+    });
+  }
+  if (req.method === "OPTIONS") {
+    return new Response(null, { status: 204, headers: corsHeaders(req) });
   }
   const resp = await fetch(`${UPSTREAM}/health`, {
     method: "GET",
     headers: { Accept: "application/json" },
   });
   const outHeaders = new Headers(resp.headers);
-  for (const [k, v] of corsHeaders(context.request).entries()) outHeaders.set(k, v);
+  for (const [k, v] of corsHeaders(req).entries()) outHeaders.set(k, v);
   outHeaders.set("Cache-Control", "no-store");
+  outHeaders.set("X-Content-Type-Options", "nosniff");
   return new Response(resp.body, { status: resp.status, headers: outHeaders });
 }

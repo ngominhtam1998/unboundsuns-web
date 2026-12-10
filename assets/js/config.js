@@ -1,7 +1,6 @@
 /**
- * UNBOUND SUNS — Central Portal & Tebex Headless Storefront Configuration
- * Edit this single file after attaching your custom domain, HTTPS API proxy,
- * and your personal Tebex Store Public Token + Package IDs.
+ * UNBOUND SUNS — Central Portal & Polar Web Shop Configuration
+ * Served exclusively via Cloudflare Pages (https://unboundsuns.pages.dev) with edge geo-blocking.
  */
 window.UNBOUND_CONFIG = {
   brand: "UNBOUND SUNS",
@@ -10,8 +9,7 @@ window.UNBOUND_CONFIG = {
   supportEmail: "ngominhtam1998@gmail.com",
 
   // Same-origin Cloudflare Pages Functions HTTPS API proxy (/health, /api/*)
-  // Automatically works on https://unboundsuns.pages.dev, future custom domain, and GitHub Pages fallback
-  apiBase: (typeof window !== "undefined" && window.location && window.location.protocol === "https:" && !window.location.hostname.endsWith(".github.io"))
+  apiBase: (typeof window !== "undefined" && window.location && window.location.protocol === "https:")
     ? window.location.origin
     : "https://unboundsuns.pages.dev",
 

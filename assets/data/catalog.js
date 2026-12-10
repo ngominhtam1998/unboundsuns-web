@@ -166,7 +166,7 @@ window.UNBOUND_CATALOG = {
     }
   ],
 
-  // Exact 9 official Citadel Store SKUs at -30% direct Web Shop pricing (Tebex Global USD)
+  // Exact 9 official Citadel Store SKUs at -30% direct Web Shop pricing (Polar Global USD)
   shopBundles: [
     {
       sku: "citadel_pack_starter",
@@ -241,12 +241,12 @@ window.UNBOUND_CATALOG = {
       id: "patch-2026-11-21",
       date: "NOV 21, 2026",
       tag: "WEB SHOP & SECURITY",
-      title: "Direct Tebex Global Web Shop (−30%) & Cryptographic Webhook Fulfillment",
-      excerpt: "Unbound Suns now integrates Tebex Headless Checkout with 130+ international payment methods, zero-penalty chargeback protection, and automated server fulfillment.",
+      title: "Direct Polar Global Web Shop (−30%) & Cryptographic Webhook Fulfillment",
+      excerpt: "Unbound Suns now integrates Polar Merchant of Record Checkout with Visa, Mastercard, Apple Pay, Google Pay, automated tax compliance, and verified server fulfillment.",
       img: "assets/img/scenery/citadel_dyson_halo.png",
       body: [
-        "Players outside restricted regions can now top up Gold Reserves, the 30-Day Citadel Premium Pass, and one-time Armada Bundles at 30% below mobile store prices via our standalone Tebex-powered Web Shop.",
-        "Every completed Tebex transaction is cryptographically verified on AETHER-01 via two-step SHA-256 + HMAC-SHA256 X-Signature validation before crediting double-entry SQLite ledger entries.",
+        "Players outside restricted regions can now top up Gold Reserves, the 30-Day Citadel Premium Pass, and one-time Armada Bundles at 30% below mobile store prices via our standalone Polar-powered Web Shop.",
+        "Every completed Polar order is cryptographically verified on AETHER-01 via Standard Webhooks HMAC-SHA256 validation before crediting double-entry SQLite ledger entries.",
         "First-time 2× Gold bonuses and Sovereign Seals (◊) apply identically across web and in-game purchases."
       ]
     },
@@ -292,8 +292,8 @@ window.UNBOUND_CATALOG = {
       a: "Every sector supports up to 100 simultaneous pilots to maintain smooth 20Hz authoritative flight. If a sector is full (100/100), jump gates notify you that the sector is overcrowded and keep your ship safely in your current sector."
     },
     {
-      q: "How does the −30% Tebex Web Shop deliver Gold to my game account?",
-      a: "Enter your Pilot Username or Account ID on shop.html and check out through Tebex (supporting Visa, Mastercard, Apple Pay, Google Pay, and 130+ international methods). Tebex sends a signed HMAC-SHA256 webhook directly to AETHER-01, instantly crediting your shared PC/Android account."
+      q: "How does the −30% Polar Web Shop deliver Gold to my game account?",
+      a: "Enter your Pilot Username or Account ID on shop.html and check out through Polar (Merchant of Record supporting Visa, Mastercard, Apple Pay, and Google Pay). Polar sends a signed Standard Webhooks HMAC-SHA256 notification directly to AETHER-01, instantly crediting your shared PC/Android account."
     },
     {
       q: "How do I earn ships without spending Gold?",

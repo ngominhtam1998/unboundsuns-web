@@ -2,9 +2,6 @@ const UPSTREAM = "http://api-unboundsuns.14-225-87-188.sslip.io:5188";
 const EXCLUDED_COUNTRIES = new Set(["VN"]);
 const ALLOWED_ORIGINS = new Set([
   "https://unboundsuns.pages.dev",
-  "https://ngominhtam1998.github.io",
-  "https://unboundsuns.com",
-  "https://www.unboundsuns.com",
 ]);
 
 const ALLOWED_PATHS = new Set([
@@ -17,7 +14,6 @@ const ALLOWED_PATHS = new Set([
   "/api/catalog",
   "/api/gold/quote",
   "/api/world/hotspots",
-  "/api/billing/tebex/webhook",
   "/api/billing/polar/checkout",
   "/api/billing/polar/webhook",
 ]);
@@ -30,27 +26,43 @@ function corsHeaders(req) {
     headers.set("Vary", "Origin");
   }
   headers.set("Access-Control-Allow-Methods", "GET, POST, OPTIONS");
-  headers.set("Access-Control-Allow-Headers", "Content-Type, Authorization, X-Signature, webhook-id, webhook-timestamp, webhook-signature");
+  headers.set("Access-Control-Allow-Headers", "Content-Type, Authorization, webhook-id, webhook-timestamp, webhook-signature");
   return headers;
 }
 
 export async function onRequest(context) {
   const req = context.request;
-  if (req.method === "OPTIONS") {
-    return new Response(null, { status: 204, headers: corsHeaders(req) });
-  }
-
   const incomingUrl = new URL(req.url);
   const path = incomingUrl.pathname.replace(/\/+$/, "").toLowerCase();
   const country = String(req.cf?.country || "XX").toUpperCase();
   const restricted = EXCLUDED_COUNTRIES.has(country);
+  const isPolarWebhook = req.method === "POST" && path === "/api/billing/polar/webhook";
+
+  // Defense-in-depth VN geo-block on every API route (including /api/auth/login, /api/me, /api/auth/register, /api/billing/polar/checkout)
+  if (restricted && !isPolarWebhook) {
+    return new Response(JSON.stringify({ code: "region_unavailable", country, restricted: true, message: "Unbound Suns is not available in Vietnam." }), {
+      status: 451,
+      headers: {
+        "Content-Type": "application/json; charset=utf-8",
+        "Cache-Control": "no-store, private",
+        "Vary": "CF-IPCountry",
+        "X-Content-Type-Options": "nosniff",
+        ...Object.fromEntries(corsHeaders(req).entries()),
+      },
+    });
+  }
+
+  if (req.method === "OPTIONS") {
+    return new Response(null, { status: 204, headers: corsHeaders(req) });
+  }
 
   if (path === "/api/region") {
     return new Response(JSON.stringify({ country, restricted }), {
       status: 200,
       headers: {
-        "Content-Type": "application/json",
+        "Content-Type": "application/json; charset=utf-8",
         "Cache-Control": "no-store",
+        "X-Content-Type-Options": "nosniff",
         ...Object.fromEntries(corsHeaders(req).entries()),
       },
     });
@@ -59,17 +71,9 @@ export async function onRequest(context) {
   if (!ALLOWED_PATHS.has(path)) {
     return new Response(JSON.stringify({ code: "forbidden", message: "Endpoint not exposed on public web proxy." }), {
       status: 403,
-      headers: { "Content-Type": "application/json", ...Object.fromEntries(corsHeaders(req).entries()) },
-    });
-  }
-
-  // Enforce Vietnam exclusion at Cloudflare Edge on web registration and checkout
-  if (restricted && (path === "/api/auth/register" || path === "/api/billing/polar/checkout")) {
-    return new Response(JSON.stringify({ code: "region_unavailable", message: "Unbound Suns is not available in Vietnam." }), {
-      status: 451,
       headers: {
-        "Content-Type": "application/json",
-        "Cache-Control": "no-store",
+        "Content-Type": "application/json; charset=utf-8",
+        "X-Content-Type-Options": "nosniff",
         ...Object.fromEntries(corsHeaders(req).entries()),
       },
     });
@@ -78,12 +82,15 @@ export async function onRequest(context) {
   const targetUrl = `${UPSTREAM}${incomingUrl.pathname}${incomingUrl.search}`;
 
   const fwdHeaders = new Headers();
-  for (const h of ["content-type", "authorization", "accept", "x-signature", "webhook-id", "webhook-timestamp", "webhook-signature"]) {
+  for (const h of ["content-type", "authorization", "accept", "webhook-id", "webhook-timestamp", "webhook-signature"]) {
     const v = req.headers.get(h);
     if (v) fwdHeaders.set(h, v);
   }
   const clientIp = req.headers.get("CF-Connecting-IP");
   if (clientIp) fwdHeaders.set("X-Forwarded-For", clientIp);
+  if (country && country !== "XX") fwdHeaders.set("CF-IPCountry", country);
+  const edgeSecret = context.env && context.env.UNBOUNDSUNS_EDGE_SECRET;
+  if (edgeSecret) fwdHeaders.set("X-Unbound-Edge-Secret", edgeSecret);
 
   const hasBody = req.method !== "GET" && req.method !== "HEAD";
   const resp = await fetch(targetUrl, {
@@ -95,5 +102,6 @@ export async function onRequest(context) {
   const outHeaders = new Headers(resp.headers);
   for (const [k, v] of corsHeaders(req).entries()) outHeaders.set(k, v);
   outHeaders.set("Cache-Control", "no-store");
+  outHeaders.set("X-Content-Type-Options", "nosniff");
   return new Response(resp.body, { status: resp.status, headers: outHeaders });
 }

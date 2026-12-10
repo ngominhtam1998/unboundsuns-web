@@ -6,8 +6,8 @@
   const page = document.body.dataset.page || "home";
 
   function navLink(href, label, id, extraClass = "") {
-    const active = page === id ? "active" : "";
-    return `<a href="${href}" class="${active} ${extraClass}".trim()>${label}</a>`;
+    const cls = [page === id ? "active" : "", extraClass].filter(Boolean).join(" ");
+    return `<a href="${href}"${cls ? ` class="${cls}"` : ""}>${label}</a>`;
   }
 
   function renderHeader() {

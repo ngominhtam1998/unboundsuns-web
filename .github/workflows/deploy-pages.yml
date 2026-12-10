@@ -1,8 +1,9 @@
-name: Deploy Unbound Suns Portal to GitHub Pages
+name: Disable Legacy GitHub Pages Mirror
 
+# Production portal is served exclusively by Cloudflare Pages (https://unboundsuns.pages.dev)
+# with whole-site edge geo-blocking (functions/_middleware.js) and security headers (_headers).
+# This workflow intentionally does NOT auto-publish a duplicate shop mirror to GitHub Pages.
 on:
-  push:
-    branches: ["main"]
   workflow_dispatch:
 
 permissions:
@@ -15,25 +16,36 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  build:
+  publish-redirect-stub:
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
+      - name: Generate minimal canonical redirect stub (no store mirror)
+        run: |
+          mkdir -p _stub
+          cat <<'EOF' > _stub/robots.txt
+          User-agent: *
+          Disallow: /
+          EOF
+          cat <<'EOF' > _stub/index.html
+          <!DOCTYPE html>
+          <html lang="en">
+          <head>
+            <meta charset="utf-8" />
+            <meta name="robots" content="noindex, nofollow" />
+            <meta http-equiv="refresh" content="0;url=https://unboundsuns.pages.dev/" />
+            <title>Moved Permanently</title>
+          </head>
+          <body>
+            <p>Moved to <a href="https://unboundsuns.pages.dev/">https://unboundsuns.pages.dev/</a>.</p>
+          </body>
+          </html>
+          EOF
+          cp _stub/index.html _stub/404.html
       - name: Setup Pages
         uses: actions/configure-pages@v5
-      - name: Upload artifact
+      - name: Upload stub artifact
         uses: actions/upload-pages-artifact@v3
         with:
-          path: "."
-
-  deploy:
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
-    runs-on: ubuntu-latest
-    needs: build
-    steps:
-      - name: Deploy to GitHub Pages
-        id: deployment
+          path: "_stub"
+      - name: Deploy redirect stub
         uses: actions/deploy-pages@v4
