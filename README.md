@@ -25,7 +25,7 @@ The browser uses same-origin HTTPS with a session-only Secure HttpOnly cookie. P
 
 Each hostname has its own signed-in session. Keep login, support, and checkout links relative so that players continue on the same host. The API must accept the shop return path on each production origin. Canonical URLs and the sitemap point to the apex domain. The legacy GitHub Pages workflow only publishes a redirect stub.
 
-Run `node --test .github/tests/portal-origins.test.cjs` with Node 24 to check the primary domain, alias handling and regional restrictions.
+Run `node --test .github/tests/*.test.cjs` with Node 24 to check origin handling, regional restrictions, account switching and shop quotes using local fixtures.
 
 The account service sends email only when the server has a valid UNBOUNDSUNS_RESEND_API_KEY and UNBOUNDSUNS_EMAIL_FROM on a verified sender domain. Without them, sign-in and password change remain available, and the recovery screen directs players to support.
 

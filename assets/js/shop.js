@@ -42,9 +42,14 @@
       if (!auth.ok) throw new Error();
       const me = await auth.json();
       if (!me.accountId || !me.displayName) throw new Error();
-      const history = await get("/api/billing/history");
+      const history = await fetch(apiBase + "/api/billing/history", {
+        cache: "no-store", signal: AbortSignal.timeout(12000), headers: {"X-Unbound-Pilot":me.accountId}
+      });
       if (!history.ok) throw new Error();
-      const { orders, claimedSkus } = await history.json();
+      const { orders, claimedSkus, accountId } = await history.json();
+      if (accountId !== me.accountId) throw new Error();
+      claims.clear();
+      pending.clear();
       claimedSkus.forEach(sku => claims.add(sku));
       orders.filter(o => o.status === "pending" || o.status === "review").forEach(o => pending.add(o.sku));
       profile = me;
@@ -61,6 +66,12 @@
     }
   }
   window.addEventListener("pageshow", event => { if (event.persisted) location.reload(); });
+  window.addEventListener("storage", event => {
+    if (event.key !== "unbound-session-event") return;
+    pendingCheckout?.abort();
+    if (modal.open) modal.close();
+    location.reload();
+  });
 
   // A return URL is not proof of a paid or fulfilled order.
   const params = new URLSearchParams(window.location.search);
@@ -167,9 +178,10 @@
     if (!profile) { location.assign("account.html?next=shop"); return; }
     const item = [...cat.shopBundles, ...cat.goldPacks].find((product) => product.sku === sku);
     if (!item) return;
+    const expectedGold = item.perks ? null : item.baseGold + (claims.has(sku) ? item.repeatBonus : item.baseGold);
     const summary = item.perks
       ? item.perks.map(escapeHtml).join(" · ")
-      : `${claims.has(sku) ? "Repeat purchase" : "First purchase"} · ${format(item.baseGold + (claims.has(sku) ? item.repeatBonus : item.baseGold))} Gold<br>
+      : `${claims.has(sku) ? "Repeat purchase" : "First purchase"} · ${format(expectedGold)} Gold<br>
          Includes ${format(item.seals)} Sovereign Seals.`;
 
     modalBody.innerHTML = `
@@ -206,11 +218,11 @@
     modal.querySelector(".modal-dialog").scrollTop = 0;
     byId("polar-checkout-form").addEventListener("submit", (event) => {
       event.preventDefault();
-      createCheckout(item);
+      createCheckout(item, expectedGold);
     });
   }
 
-  async function createCheckout(item) {
+  async function createCheckout(item, expectedGold) {
     if (regionState !== "available" || pendingCheckout || !byId("co-agree").checked) return;
     const email = byId("co-email");
     const agree = byId("co-agree");
@@ -234,17 +246,26 @@
       const response = await fetch(`${apiBase}/api/billing/polar/checkout`, {
         method: "POST",
         signal: controller.signal,
-        headers: { "Content-Type": "application/json", Accept: "application/json" },
+        headers: { "Content-Type": "application/json", Accept: "application/json", "X-Unbound-Pilot": recipient },
         body: JSON.stringify({
           pilotRef: recipient,
           sku: item.sku,
+          expectedGold,
           email: email.value.trim() || null,
           returnBaseUrl: `${window.location.origin}${window.location.pathname}`
         })
       });
       const data = await response.json().catch(() => ({}));
       if (!response.ok || !data.checkoutUrl) {
-        if (response.status === 401) {
+        if (["quote_changed","checkout_pending","already_owned","pilot_changed","pilot_mismatch"].includes(data.code)) {
+          modal.close();
+          profile = null;
+          accountReady = false;
+          renderShop();
+          await checkPilot();
+          availability.textContent = data.message || "Your shop changed. Review the updated offer before checkout.";
+          return;
+        } else if (response.status === 401) {
           error.textContent = "Your session ended. Sign in again and review your order.";
         } else if (response.status === 451) {
           regionState = "restricted";

@@ -34,7 +34,7 @@ function corsHeaders(req) {
     headers.set("Vary", "Origin");
   }
   headers.set("Access-Control-Allow-Methods", "GET, POST, OPTIONS");
-  headers.set("Access-Control-Allow-Headers", "Content-Type, Authorization, webhook-id, webhook-timestamp, webhook-signature");
+  headers.set("Access-Control-Allow-Headers", "Content-Type, Authorization, X-Unbound-Pilot, webhook-id, webhook-timestamp, webhook-signature");
   return headers;
 }
 
@@ -107,6 +107,8 @@ export async function onRequest(context) {
     const v = req.headers.get(h);
     if (v) fwdHeaders.set(h, v);
   }
+  if (!isPolarWebhook && req.headers.has("X-Unbound-Pilot"))
+    fwdHeaders.set("X-Unbound-Pilot", req.headers.get("X-Unbound-Pilot"));
   // Scope cookies to the current host. Never expose game bearer tokens to page scripts.
   const session = (req.headers.get("Cookie") || "").split(";").map(p => p.trim()).find(p => p.startsWith(SESSION + "="));
   const token = session?.slice(SESSION.length + 1);

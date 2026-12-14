@@ -59,6 +59,17 @@
     const wantsShop = new URLSearchParams(location.search).get("next") === "shop";
     const emailUnavailable = "Automatic recovery is currently unavailable. Contact support for account help.";
     let emailEnabled = false, resetting = false, busy = false, active = false;
+    let accountId = "", orderRequest = 0;
+    function sessionChanged() {
+      // Only publish an event, never a pilot ID or a token.
+      try { localStorage.setItem("unbound-session-event", crypto.randomUUID()); } catch {}
+    }
+    window.addEventListener("storage", event => {
+      if (event.key !== "unbound-session-event") return;
+      panelReset();
+      signed.hidden = true;
+      location.reload();
+    });
     const note = (el, kind, text) => {
       showMsg(el, kind, text);
       el.focus({preventScroll:true});
@@ -74,7 +85,8 @@
       try {
         response = await fetch(apiBase + "/api/" + route, {
           method: body ? "POST" : "GET", cache: "no-store", credentials: "same-origin",
-          headers: body ? { "Content-Type": "application/json" } : {},
+          headers: { ...(body ? { "Content-Type": "application/json" } : {}),
+                     ...(accountId ? { "X-Unbound-Pilot": accountId } : {}) },
           body: body ? JSON.stringify(body) : undefined, signal: AbortSignal.timeout(15000)
         });
         data = await response.json().catch(() => null);
@@ -85,7 +97,7 @@
         const message = response.status === 429 ? "Too many attempts. Wait a few minutes before trying again."
           : data?.code === "email_disabled" ? emailUnavailable
           : data?.message || "The server could not complete this request. Please try again.";
-        throw Object.assign(new Error(message), { status: response.status });
+        throw Object.assign(new Error(message), { status: response.status, code:data?.code });
       }
       return data;
     }
@@ -97,7 +109,7 @@
       panel.inert = true;
       clear(target);
       Promise.resolve().then(task).catch(err => {
-        if (active && err.status === 401 && target === msg) {
+        if (active && (err.code === "pilot_changed" || (err.status === 401 && target === msg))) {
           signInScreen("login");
           note(msg, "err", "This session ended. Sign in again.");
         } else note(target, "err", err.message);
@@ -143,10 +155,11 @@
         : "Use the address verified in Account security. If you have no verified email, contact support."
         : create ? emailEnabled ? "After creating your account, verify an email under Account security to enable recovery."
           : "Email recovery is not available yet. Keep your password safe."
-        : wantsShop ? "Sign in to shop for your own pilot." : "Sign in to manage your password and recovery email.";
+        : wantsShop ? "Sign in to shop for your own pilot." : emailEnabled ? "Sign in to manage your password and recovery email." : "Sign in to manage your password.";
     }
     function signInScreen(action) {
       active = false;
+      accountId = "";
       signed.hidden = true;
       authForm.hidden = false;
       panelReset();
@@ -154,6 +167,7 @@
       syncMode();
     }
     function panelReset() {
+      ++orderRequest;
       title.parentElement.querySelectorAll("form").forEach(form => form.reset());
       ["change-msg", "email-msg"].forEach(id => clear(byId(id)));
       ["pilot-profile-out", "orders-list", "email-state"].forEach(id => byId(id).replaceChildren());
@@ -161,10 +175,14 @@
       byId("verify-email").hidden = true;
     }
     async function loadOrders() {
+      const pilot = accountId, request = ++orderRequest;
+      if (!pilot) return;
       const out = byId("orders-list");
       out.textContent = "Loading purchases…";
       try {
-        const {orders} = await api("billing/history");
+        const {orders,accountId:owner} = await api("billing/history");
+        if (request !== orderRequest || pilot !== accountId) return;
+        if (owner !== pilot) throw Object.assign(new Error("The signed-in pilot changed. Refresh the page."), {code:"pilot_changed"});
         const cat = window.UNBOUND_CATALOG;
         const products = [...cat.shopBundles, ...cat.goldPacks];
         out.textContent = orders.length ? "Your latest purchases" : "No purchases on this account yet.";
@@ -189,7 +207,13 @@
           entry.append(ref);
           out.append(entry);
         }
-      } catch (err) { out.textContent = err.message; }
+      } catch (err) {
+        if (request !== orderRequest || pilot !== accountId) return;
+        if (err.code === "pilot_changed" || err.status === 401) {
+          signInScreen("login");
+          note(msg,"err","Your session changed. Refresh the page to load the current pilot.");
+        } else out.textContent = err.message;
+      }
     }
     function setEmail(status) {
       const enabled = status?.emailEnabled;
@@ -202,6 +226,7 @@
       authForm.hidden = true;
       signed.hidden = false;
       active = true;
+      accountId = profile.accountId;
       panelReset();
       title.textContent = profile.displayName;
       showRows(byId("pilot-profile-out"), [
@@ -209,7 +234,10 @@
         ["Sovereign Seals", profile.sovereignSeals], ["Station", profile.stationId || profile.station]
       ]);
       if (created) showMsg(msg, "ok", "Your pilot is ready.");
-      const status = await api("auth/status").catch(() => null);
+      const status = await api("auth/status").catch(err => {
+        if (err.code === "pilot_changed" || err.status === 401) throw err;
+        return null;
+      });
       emailEnabled = !!status?.emailEnabled;
       setEmail(status);
       byId("security").open = location.hash === "#security" || (created && emailEnabled);
@@ -242,6 +270,7 @@
           return;
         }
         const data = await api(create ? "auth/register" : "auth/login", {username,password});
+        sessionChanged();
         pass.value = byId("auth-confirm").value = "";
         try {
           const profile = await api("me");
@@ -255,6 +284,7 @@
     };
     byId("logout").onclick = () => run(msg, async () => {
       await api("auth/logout",{});
+      sessionChanged();
       signInScreen("login");
       note(msg,"ok","Signed out of this browser.");
     });
@@ -264,6 +294,7 @@
         const currentPassword = value("old-pass"), newPassword = value("new-pass");
         if (newPassword !== value("new-confirm")) throw new Error("Passwords do not match.");
         await api("auth/change-password", {currentPassword,newPassword});
+        sessionChanged();
         signInScreen("login");
         note(msg,"ok","Password changed. Please sign in again on all devices.");
       });
@@ -305,7 +336,7 @@
         await showAccount(me);
         if (location.hash === "#forgot") {
           byId("security").open = true;
-          note(msg, "info", "Already signed in. Change your password below or sign out to request a recovery code.");
+          note(msg, "info", emailEnabled ? "Already signed in. Change your password below or sign out to request a recovery code." : "Already signed in. Change your password below. Automatic recovery is currently unavailable.");
         }
         return;
       }
