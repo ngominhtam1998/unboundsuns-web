@@ -1,6 +1,6 @@
 import { allowsVietnamPlaytest } from "./_middleware.js";
 
-const UPSTREAM = "http://api-unboundsuns.14-225-87-188.sslip.io:5188";
+const UPSTREAM = "https://api-unboundsuns.14-225-87-188.sslip.io";
 const EXCLUDED_COUNTRIES = new Set(["VN"]);
 const ALLOWED_ORIGINS = new Set([
   "https://unboundsuns.pages.dev",

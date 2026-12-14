@@ -21,7 +21,9 @@ Keep the Pages middleware, API functions and `_headers` together. Vietnam is blo
 
 To close the playtest set that variable to `"0"` and redeploy production. Verify HTTP 451 from Vietnam on the site, health and region endpoints. This switch does not change TapTap distribution or access to the native game server.
 
-The browser uses same-origin requests. Before public release, provision and verify HTTPS between Pages Functions and the game API. The checked-in upstream URLs in `functions/health.js` and `functions/api/[[path]].js` currently use HTTP. Keep origin credentials and Polar secrets out of the public files. Review the existing game server configuration below separately.
+The browser uses same-origin HTTPS with a session-only Secure HttpOnly cookie. Pages Functions send the bearer credential to the HTTPS API. Local static previews need a test bridge to exercise authenticated routes. Do not log request bodies or cookies. Keep origin credentials and Polar secrets out of the public files.
+
+The account service sends email only when the server has a valid UNBOUNDSUNS_RESEND_API_KEY and UNBOUNDSUNS_EMAIL_FROM on a verified sender domain. Without them, sign-in and password change remain available, and the recovery screen directs players to support.
 
 ## Server Configuration (Gdata Cloud)
 Configure Polar credentials via a root-only systemd drop-in (`/etc/systemd/system/unboundsuns-trial.service.d/polar.conf` — never commit secrets to git):

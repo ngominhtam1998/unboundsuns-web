@@ -30,14 +30,10 @@
 
         <div class="pilot-bind-bar">
           <div style="min-width:0;overflow-wrap:anywhere">
-            <label for="pilot-bind-input" style="font-family:var(--font-display);font-size:1rem">Recipient (optional)</label>
-            <div id="pilot-bind-state" style="font-size:0.9rem;margin-top:4px" role="status"></div>
+            <strong>Delivery account</strong>
+            <div id="pilot-bind-state" style="font-size:0.95rem;margin-top:4px" role="status">Checking your pilot…</div>
           </div>
-          <form class="pilot-bind-form" id="pilot-bind-form" style="min-width:0">
-            <input id="pilot-bind-input" class="input-tech" type="text" maxlength="64" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="Username or account ID" style="min-width:0;max-width:100%" />
-            <button type="submit" class="btn btn-cyan btn-sm" id="pilot-bind-btn">Save pilot</button>
-            <button type="button" class="btn btn-ghost btn-sm" id="pilot-clear-btn" hidden style="display:none">Clear</button>
-          </form>
+          <a class="btn btn-cyan btn-sm" id="shop-account" href="account.html?next=shop">Sign in to shop</a>
         </div>
 
         <noscript>Enable JavaScript to view the shop and review an order.</noscript>
@@ -56,7 +52,7 @@
 
         <div class="panel-box" style="margin-top:40px">
           <h2 style="font-family:var(--font-display);font-size:1.1rem;margin:0 0 10px">Missing a purchase?</h2>
-          <p style="color:var(--text-secondary);margin:0">Check the pilot on your order and look for your Polar receipt. If you were charged and the items are missing,
+          <p style="color:var(--text-secondary);margin:0">Check your <a href="account.html#orders" style="color:var(--cyan)">purchase history</a> and look for your Polar receipt. If you were charged and the items are missing,
             <a href="support.html?category=billing#ticket-dispatch" style="color:var(--cyan);text-decoration:underline">contact support</a> with your order reference before buying again.</p>
         </div>
       </div>
@@ -76,6 +72,6 @@
   <script src="assets/js/config.js?v=20261214"></script>
   <script src="assets/data/catalog.js?v=20261214"></script>
   <script src="assets/js/layout.js?v=20261214"></script>
-  <script src="assets/js/shop.js?v=20261214"></script>
+  <script src="assets/js/shop.js?v=20261214b"></script>
 </body>
 </html>

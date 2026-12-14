@@ -7,6 +7,7 @@
   <meta name="description" content="Sign in or create an Unbound Suns account. Check your pilot ID, currencies and station, or view server status." />
   <link rel="icon" type="image/svg+xml" href="assets/img/favicon.svg" />
   <link rel="stylesheet" href="assets/css/styles.css?v=20261214" />
+  <link rel="stylesheet" href="assets/css/pilot.css?v=1" />
 </head>
 <body data-page="account">
   <div id="site-header"></div>
@@ -16,37 +17,91 @@
       <div class="container">
         <div class="eyebrow">Unbound Suns</div>
         <h1 class="section-title" style="margin-bottom:12px">PILOT <span>ACCOUNT</span></h1>
-        <p class="section-lead" style="max-width:720px">Sign in with your in-game username to see your account ID, balances and station.</p>
+        <p class="section-lead" style="max-width:720px">Use your in-game username to manage your password, recovery email and purchases.</p>
       </div>
     </section>
 
     <section style="padding-top:40px">
       <div class="container split-2">
         <div class="panel-box" style="min-width:0;overflow-wrap:anywhere">
-          <h2 id="auth-title" style="font-family:var(--font-display);font-size:1.25rem;margin:0 0 20px">Account access</h2>
-          <noscript>Enable JavaScript to sign in or open the game to access your account.</noscript>
-          <form id="pilot-auth-form" aria-labelledby="auth-title" method="post">
+          <h2 id="auth-title" tabindex="-1">Account access</h2>
+          <noscript>Enable JavaScript to sign in.</noscript>
+          <div id="pilot-auth-msg" class="status-msg" role="status" tabindex="-1"></div>
+          <form id="pilot-auth-form" aria-labelledby="auth-title" method="post" hidden>
             <div class="form-group">
               <label for="auth-mode">Choose an action</label>
               <select id="auth-mode">
                 <option value="login">Sign in</option>
                 <option value="register">Create an account</option>
+                <option value="forgot">Recover my account</option>
               </select>
             </div>
             <div class="form-group">
               <label for="auth-user">Pilot username</label>
-              <input id="auth-user" type="text" required minlength="3" maxlength="32" autocapitalize="none" spellcheck="false" autocomplete="username" aria-describedby="auth-hint" />
+              <input id="auth-user" type="text" required minlength="3" maxlength="24" autocapitalize="none" spellcheck="false" autocomplete="username" aria-describedby="auth-hint" />
               <small id="auth-hint" hidden>Use 3–24 letters (A–Z), numbers, underscores or hyphens.</small>
             </div>
+            <div class="form-group" hidden>
+              <label for="reset-email">Verified recovery email</label>
+              <input id="reset-email" type="email" maxlength="254" autocomplete="email" disabled />
+            </div>
+            <div class="form-group" hidden>
+              <label for="reset-code">8-digit recovery code</label>
+              <input id="reset-code" autocomplete="one-time-code" inputmode="numeric" maxlength="8" pattern="[0-9]{8}" disabled />
+            </div>
             <div class="form-group">
-              <label for="auth-pass">Password</label>
+              <label for="auth-pass" id="auth-pass-label">Password</label>
               <input id="auth-pass" type="password" required minlength="8" maxlength="128" autocomplete="current-password" aria-describedby="password-hint" />
               <small id="password-hint">8–128 characters</small>
             </div>
-            <button type="submit" class="btn btn-gold" style="width:100%;white-space:normal">Sign in</button>
+            <div class="form-group" hidden>
+              <label for="auth-confirm">Confirm password</label>
+              <input id="auth-confirm" type="password" minlength="8" maxlength="128" autocomplete="new-password" disabled />
+            </div>
+            <p class="account-note" id="access-help" hidden></p>
+            <button type="submit" class="btn btn-gold" id="auth-submit">Sign in</button>
+            <button type="button" class="text-action" id="forgot-link">Forgot password?</button>
+            <button type="button" class="text-action" id="new-code" hidden>Request another code</button>
+            <a class="text-action" id="support-link" href="support.html?category=account#ticket-dispatch" hidden>Get help with this account</a>
           </form>
-          <div id="pilot-auth-msg" class="status-msg" role="status"></div>
-          <div id="pilot-profile-out"></div>
+          <div id="signed-in" hidden>
+            <div id="pilot-profile-out"></div>
+            <div class="profile-controls">
+              <a class="btn btn-cyan btn-sm" href="shop.html" id="visit-shop">Web shop</a>
+              <button type="button" id="logout" class="btn btn-ghost btn-sm">Sign out</button>
+            </div>
+            <details id="security">
+              <summary>Account security</summary>
+              <h3>Recovery email</h3>
+              <p id="email-state" class="account-note"></p>
+              <form id="link-email" method="post" hidden>
+                <div class="form-group"><label for="link-address">Email address</label><input id="link-address" type="email" required maxlength="254" autocomplete="email" /></div>
+                <div class="form-group"><label for="link-pass">Current password</label><input id="link-pass" type="password" required maxlength="128" autocomplete="current-password" /></div>
+                <button class="btn btn-cyan btn-sm" type="submit">Send verification code</button>
+              </form>
+              <form id="verify-email" method="post" hidden>
+                <div class="form-group"><label for="verify-code">8-digit email code</label><input id="verify-code" inputmode="numeric" pattern="[0-9]{8}" maxlength="8" required autocomplete="one-time-code" /></div>
+                <button class="btn btn-cyan btn-sm" type="submit">Verify email</button>
+                <button type="button" class="text-action" id="change-address">Use another address or resend</button>
+              </form>
+              <div id="email-msg" class="status-msg" role="status" tabindex="-1"></div>
+              <h3>Change password</h3>
+              <form id="change-pass" method="post">
+                <div class="form-group"><label for="old-pass">Current password</label><input id="old-pass" type="password" required maxlength="128" autocomplete="current-password" /></div>
+                <div class="form-group"><label for="new-pass">New password</label><input id="new-pass" type="password" required minlength="8" maxlength="128" autocomplete="new-password" /><small>8–128 characters</small></div>
+                <div class="form-group"><label for="new-confirm">Confirm new password</label><input id="new-confirm" type="password" required minlength="8" maxlength="128" autocomplete="new-password" /></div>
+                <small>Changing your password signs you out on all devices.</small>
+                <button class="btn btn-gold" type="submit">Change password</button>
+                <div id="change-msg" class="status-msg" role="status" tabindex="-1"></div>
+              </form>
+            </details>
+            <details id="orders">
+              <summary>Purchase history</summary>
+              <div id="orders-list" aria-live="polite"></div>
+              <button type="button" class="text-action" id="refresh-orders">Refresh purchases</button>
+              <a class="text-action" href="support.html?category=billing#ticket-dispatch">Report a purchase issue</a>
+            </details>
+          </div>
         </div>
 
         <div style="display:grid;gap:22px;min-width:0">
@@ -70,6 +125,7 @@
 
   <script src="assets/js/config.js?v=20261214"></script>
   <script src="assets/js/layout.js?v=20261214"></script>
-  <script src="assets/js/account.js?v=20261214"></script>
+  <script src="assets/data/catalog.js?v=20261214"></script>
+  <script src="assets/js/account.js?v=20261214b"></script>
 </body>
 </html>

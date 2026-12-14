@@ -53,16 +53,21 @@
                 <input id="sup-pilot" type="text" maxlength="64" autocomplete="username" autocapitalize="none" spellcheck="false" />
               </div>
               <div class="form-group">
+                <label for="sup-contact">Reply email <span id="contact-optional">(optional)</span></label>
+                <input id="sup-contact" type="email" maxlength="254" autocomplete="email" aria-describedby="contact-note" />
+                <small id="contact-note">Used for this request only. We verify ownership separately before making account changes.</small>
+              </div>
+              <div class="form-group">
                 <label for="sup-msg">Details</label>
                 <p id="support-hint" style="color:var(--text-secondary);font-size:0.9rem;margin:0 0 10px" role="status">Include your device, game version and steps to reproduce the problem.</p>
-                <textarea id="sup-msg" rows="5" minlength="10" maxlength="980" required aria-describedby="support-hint support-limit"></textarea>
-                <small id="support-limit">10–980 characters. Leave out passwords, payment details and verification codes.</small>
+                <textarea id="sup-msg" rows="5" minlength="10" maxlength="700" required aria-describedby="support-hint support-limit"></textarea>
+                <small id="support-limit">10–700 characters. Leave out passwords, payment details and verification codes.</small>
               </div>
               <button type="submit" class="btn btn-cyan" style="width:100%;white-space:normal">Send report</button>
             </form>
             <div id="support-msg" class="status-msg" role="status"></div>
             <p style="margin:18px 0 0;color:var(--text-secondary);font-size:0.9rem">
-              Need a reply or want to attach a screenshot?
+              Want to attach a screenshot?
               <a id="support-email" href="mailto:ngominhtam1998@gmail.com" style="color:var(--cyan);text-decoration:underline">Email support</a>.
             </p>
             <a href="privacy.html#data-deletion" style="display:inline-block;margin-top:12px;color:var(--cyan);font-size:0.9rem;text-decoration:underline">How account deletion works</a>
@@ -77,6 +82,6 @@
   <script src="assets/js/config.js?v=20261214"></script>
   <script src="assets/data/catalog.js?v=20261214"></script>
   <script src="assets/js/layout.js?v=20261214"></script>
-  <script src="assets/js/account.js?v=20261214"></script>
+  <script src="assets/js/account.js?v=20261214b"></script>
 </body>
 </html>

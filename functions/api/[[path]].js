@@ -1,6 +1,8 @@
 import { allowsVietnamPlaytest } from "../_middleware.js";
 
-const UPSTREAM = "http://api-unboundsuns.14-225-87-188.sslip.io:5188";
+const UPSTREAM = "https://api-unboundsuns.14-225-87-188.sslip.io";
+const SESSION = "__Host-unbound";
+const COOKIE_FLAGS = "; Secure; HttpOnly; Path=/; SameSite=Strict";
 const EXCLUDED_COUNTRIES = new Set(["VN"]);
 const ALLOWED_ORIGINS = new Set([
   "https://unboundsuns.pages.dev",
@@ -12,6 +14,13 @@ const ALLOWED_PATHS = new Set([
   "/api/auth/register",
   "/api/auth/logout",
   "/api/me",
+  "/api/auth/status",
+  "/api/auth/change-password",
+  "/api/auth/email/request",
+  "/api/auth/email/verify",
+  "/api/auth/forgot-password",
+  "/api/auth/reset-password",
+  "/api/billing/history",
   "/api/feedback",
   "/api/catalog",
   "/api/gold/quote",
@@ -62,7 +71,8 @@ export async function onRequest(context) {
   }
 
   if (path === "/api/region") {
-    return new Response(JSON.stringify({ country, restricted }), {
+    const unknown = !/^[A-Z]{2}$/.test(country) || country === "XX";
+    return new Response(JSON.stringify({ country, restricted: restricted || unknown }), {
       status: 200,
       headers: {
         "Content-Type": "application/json; charset=utf-8",
@@ -84,15 +94,30 @@ export async function onRequest(context) {
     });
   }
 
-  const targetUrl = `${UPSTREAM}${incomingUrl.pathname}${incomingUrl.search}`;
+  const isWrite = req.method === "POST";
+  if (path === "/api/billing/polar/checkout" && (!/^[A-Z]{2}$/.test(country) || country === "XX")) {
+    return Response.json({message: "Unable to verify your region."}, {status: 451});
+  }
+  const targetUrl = `${UPSTREAM}${path}${incomingUrl.search}`;
+  if (!isPolarWebhook && isWrite && (req.headers.get("Origin") !== incomingUrl.origin ||
+      req.headers.get("Content-Type")?.split(";")[0].trim().toLowerCase() !== "application/json")) {
+    return Response.json({ message: "Please reload the official portal and try again." }, { status: 403 });
+  }
+  if (!isWrite && !["GET", "HEAD"].includes(req.method)) return new Response(null, { status: 405 });
 
   const fwdHeaders = new Headers();
-  for (const h of ["content-type", "authorization", "accept", "webhook-id", "webhook-timestamp", "webhook-signature"]) {
+  for (const h of ["content-type", "accept", "webhook-id", "webhook-timestamp", "webhook-signature"]) {
     const v = req.headers.get(h);
     if (v) fwdHeaders.set(h, v);
   }
+  // Scope cookies to the current host. Never expose game bearer tokens to page scripts.
+  const session = (req.headers.get("Cookie") || "").split(";").map(p => p.trim()).find(p => p.startsWith(SESSION + "="));
+  const token = session?.slice(SESSION.length + 1);
+  if (!isPolarWebhook && token && /^[A-Za-z0-9+/=]{32,128}$/.test(token)) {
+    fwdHeaders.set("Authorization", "Bearer " + token);
+  }
   const clientIp = req.headers.get("CF-Connecting-IP");
-  if (clientIp) fwdHeaders.set("X-Forwarded-For", clientIp);
+  if (clientIp) fwdHeaders.set("X-Unbound-Web-IP", clientIp);
   if (country && country !== "XX") fwdHeaders.set("CF-IPCountry", country);
   const edgeSecret = context.env && context.env.UNBOUNDSUNS_EDGE_SECRET;
   if (edgeSecret) fwdHeaders.set("X-Unbound-Edge-Secret", edgeSecret);
@@ -100,6 +125,7 @@ export async function onRequest(context) {
   const hasBody = req.method !== "GET" && req.method !== "HEAD";
   const resp = await fetch(targetUrl, {
     method: req.method,
+    redirect: "error",
     headers: fwdHeaders,
     body: hasBody ? await req.arrayBuffer() : undefined,
   });
@@ -108,5 +134,21 @@ export async function onRequest(context) {
   for (const [k, v] of corsHeaders(req).entries()) outHeaders.set(k, v);
   outHeaders.set("Cache-Control", "no-store");
   outHeaders.set("X-Content-Type-Options", "nosniff");
+  outHeaders.delete("Set-Cookie");
+  if (isWrite && resp.ok && ["/api/auth/register", "/api/auth/login"].includes(path)) {
+    const payload = await resp.json();
+    if (!/^[A-Za-z0-9+/=]{32,128}$/.test(payload.token || "")) {
+      return Response.json({ message: "Session unavailable." }, { status: 502 });
+    }
+    outHeaders.set("Set-Cookie", SESSION + "=" + payload.token + COOKIE_FLAGS);
+    outHeaders.delete("Content-Length");
+    outHeaders.delete("Content-Encoding");
+    return Response.json({ accountId: payload.accountId, displayName: payload.displayName },
+      { status: resp.status, headers: outHeaders });
+  }
+  if ((isWrite && resp.ok && ["/api/auth/logout", "/api/auth/change-password"].includes(path)) ||
+      (path === "/api/me" && resp.status === 401)) {
+    outHeaders.set("Set-Cookie", SESSION + "=; Max-Age=0" + COOKIE_FLAGS);
+  }
   return new Response(resp.body, { status: resp.status, headers: outHeaders });
 }

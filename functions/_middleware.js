@@ -6,6 +6,13 @@ const EXCLUDED_COUNTRIES = new Set(["VN"]);
 const PLAYTEST_API = new Map([
   ["/api/region", "GET"],
   ["/api/me", "GET"],
+  ["/api/auth/status", "GET"],
+  ["/api/auth/change-password", "POST"],
+  ["/api/auth/email/request", "POST"],
+  ["/api/auth/email/verify", "POST"],
+  ["/api/auth/forgot-password", "POST"],
+  ["/api/auth/reset-password", "POST"],
+  ["/api/billing/history", "GET"],
   ["/api/auth/register", "POST"],
   ["/api/auth/login", "POST"],
   ["/api/auth/logout", "POST"],
