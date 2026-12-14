@@ -1,6 +1,6 @@
 name: Disable Legacy GitHub Pages Mirror
 
-# Production portal is served exclusively by Cloudflare Pages (https://unboundsuns.pages.dev)
+# Production portal is served exclusively by Cloudflare Pages (https://unboundsuns.com)
 # with whole-site edge geo-blocking (functions/_middleware.js) and security headers (_headers).
 # This workflow intentionally does NOT auto-publish a duplicate shop mirror to GitHub Pages.
 on:
@@ -32,11 +32,11 @@ jobs:
           <head>
             <meta charset="utf-8" />
             <meta name="robots" content="noindex, nofollow" />
-            <meta http-equiv="refresh" content="0;url=https://unboundsuns.pages.dev/" />
+            <meta http-equiv="refresh" content="0;url=https://unboundsuns.com/" />
             <title>Moved Permanently</title>
           </head>
           <body>
-            <p>Moved to <a href="https://unboundsuns.pages.dev/">https://unboundsuns.pages.dev/</a>.</p>
+            <p>Moved to <a href="https://unboundsuns.com/">https://unboundsuns.com/</a>.</p>
           </body>
           </html>
           EOF

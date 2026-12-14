@@ -1,6 +1,6 @@
 # Unbound Suns web portal
 
-The production host is [Cloudflare Pages](https://unboundsuns.pages.dev/). This checkout has no bundling step. The English homepage links directly to the [Android listing](https://www.taptap.io/app/34309998). Update the static links and `assets/js/config.js` together if the listing changes.
+The primary address is [unboundsuns.com](https://unboundsuns.com/). Cloudflare Pages project `unboundsuns` serves this site from the repository root without a bundling step. Keep [www](https://www.unboundsuns.com/) and the [Pages address](https://unboundsuns.pages.dev/) available for existing links. The English homepage links directly to the [Android listing](https://www.taptap.io/app/34309998). Update the static links and `assets/js/config.js` together if the listing changes.
 
 ## Content and media
 
@@ -17,11 +17,15 @@ Check the navigation and cover controls, viewer playback and dismissal, all hull
 
 ## Hosting and operations
 
-Keep the Pages middleware, API functions and `_headers` together. Vietnam is blocked by default. Only the production hostname can enable the temporary playtest with `UNBOUNDSUNS_VN_PLAYTEST = "1"` under `[env.production.vars]` in `wrangler.toml`. This opens the site, status, registration, sign-in, sign-out, profile and feedback for Vietnamese IPs. It leaves the web shop restricted in Vietnam, including the checkout endpoint. The server-to-server Polar webhook keeps its existing exception.
+Keep the Pages middleware, API functions and `_headers` together. Vietnam is blocked by default. The temporary playtest requires both a production origin from `functions/_middleware.js` and `UNBOUNDSUNS_VN_PLAYTEST = "1"` under `[env.production.vars]` in `wrangler.toml`. This opens the site, status, registration, sign-in, sign-out, profile and feedback for Vietnamese IPs. It leaves the web shop restricted in Vietnam, including the checkout endpoint. The server-to-server Polar webhook keeps its existing exception.
 
 To close the playtest set that variable to `"0"` and redeploy production. Verify HTTP 451 from Vietnam on the site, health and region endpoints. This switch does not change TapTap distribution or access to the native game server.
 
 The browser uses same-origin HTTPS with a session-only Secure HttpOnly cookie. Pages Functions send the bearer credential to the HTTPS API. Local static previews need a test bridge to exercise authenticated routes. Do not log request bodies or cookies. Keep origin credentials and Polar secrets out of the public files.
+
+Each hostname has its own signed-in session. Keep login, support, and checkout links relative so that players continue on the same host. The API must accept the shop return path on each production origin. Canonical URLs and the sitemap point to the apex domain. The legacy GitHub Pages workflow only publishes a redirect stub.
+
+Run `node --test .github/tests/portal-origins.test.cjs` with Node 24 to check the primary domain, alias handling and regional restrictions.
 
 The account service sends email only when the server has a valid UNBOUNDSUNS_RESEND_API_KEY and UNBOUNDSUNS_EMAIL_FROM on a verified sender domain. Without them, sign-in and password change remain available, and the recovery screen directs players to support.
 

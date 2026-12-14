@@ -1,12 +1,9 @@
-import { allowsVietnamPlaytest } from "../_middleware.js";
+import { allowsVietnamPlaytest, isProductionOrigin } from "../_middleware.js";
 
-const UPSTREAM = "https://api-unboundsuns.14-225-87-188.sslip.io";
+const UPSTREAM = "https://api.unboundsuns.com";
 const SESSION = "__Host-unbound";
 const COOKIE_FLAGS = "; Secure; HttpOnly; Path=/; SameSite=Strict";
 const EXCLUDED_COUNTRIES = new Set(["VN"]);
-const ALLOWED_ORIGINS = new Set([
-  "https://unboundsuns.pages.dev",
-]);
 
 const ALLOWED_PATHS = new Set([
   "/api/region",
@@ -32,7 +29,7 @@ const ALLOWED_PATHS = new Set([
 function corsHeaders(req) {
   const origin = req.headers.get("Origin") || "";
   const headers = new Headers();
-  if (ALLOWED_ORIGINS.has(origin)) {
+  if (isProductionOrigin(origin)) {
     headers.set("Access-Control-Allow-Origin", origin);
     headers.set("Vary", "Origin");
   }

@@ -1,3 +1,3 @@
 User-agent: *
 Allow: /
-Sitemap: https://unboundsuns.pages.dev/sitemap.xml
+Sitemap: https://unboundsuns.com/sitemap.xml

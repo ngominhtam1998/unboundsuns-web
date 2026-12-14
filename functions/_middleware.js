@@ -1,4 +1,13 @@
 const EXCLUDED_COUNTRIES = new Set(["VN"]);
+const PRODUCTION_ORIGINS = new Set([
+  "https://unboundsuns.com",
+  "https://www.unboundsuns.com",
+  "https://unboundsuns.pages.dev",
+]);
+
+export function isProductionOrigin(origin) {
+  return PRODUCTION_ORIGINS.has(origin);
+}
 
 // Only the exact Pages environment binding "1" opens the Vietnam playtest.
 // Billing and other API routes stay closed. The region endpoint still reports
@@ -22,7 +31,7 @@ const PLAYTEST_API = new Map([
 export function allowsVietnamPlaytest({ env, request }, country, path) {
   if (country !== "VN" || env?.UNBOUNDSUNS_VN_PLAYTEST !== "1") return false;
   // A historical Pages deployment URL must not keep the trial open after rollback.
-  if (new URL(request.url).hostname !== "unboundsuns.pages.dev") return false;
+  if (!isProductionOrigin(new URL(request.url).origin)) return false;
   const method = request.method;
   if (path === "/api" || path.startsWith("/api/")) {
     const allowed = PLAYTEST_API.get(path);

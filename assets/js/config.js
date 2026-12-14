@@ -1,6 +1,6 @@
 /**
  * UNBOUND SUNS — Central Portal & Polar Web Shop Configuration
- * Served exclusively via Cloudflare Pages (https://unboundsuns.pages.dev) with edge geo-blocking.
+ * Cloudflare Pages serves https://unboundsuns.com and its aliases with the same regional rules.
  */
 window.UNBOUND_CONFIG = {
   brand: "UNBOUND SUNS",
