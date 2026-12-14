@@ -76,3 +76,28 @@ test("production hosts keep same-origin requests, sessions and Vietnam rules", a
   for (const origin of ["https://preview.unboundsuns.pages.dev","https://other.unboundsuns.com","https://unboundsuns.com:8443"])
     assert.equal((await request(origin,"/api/me")).status,451);
 });
+
+test("Legacy checkout returns to its own host without forwarding private query fields", async t => {
+  let forwarded;
+  t.mock.method(globalThis,"fetch",async (_,options) => {
+    forwarded = options.body;
+    return Response.json({status:"ok"});
+  });
+  for (const [index,origin] of origins.entries()) {
+    const path = ["/back/portal","/back/www","/shop"][index];
+    const res = await request(origin,"/api/billing/polar/checkout",{country:"US",method:"POST"});
+    assert.equal(res.status,200);
+    assert.equal(JSON.parse(forwarded).returnBaseUrl,origins[2]+path);
+    if (index===2) continue;
+    for (const result of ["complete","cancel","invalid"]) {
+      const returned = await request(origins[2],path+"?polar="+result+"&checkout_id=omit&next=https://example.org");
+      assert.equal(returned.status,303);
+      assert.equal(returned.headers.get("Location"),origin+"/shop"+(result==="invalid"?"":"?polar="+result));
+      assert.equal(returned.headers.get("Referrer-Policy"),"no-referrer");
+    }
+    assert.equal((await request(origins[2],path,{country:"US",method:"POST"})).status,405);
+    assert.equal((await request(origins[2],path,{playtest:"0"})).status,451);
+    await request(origin,"/api/billing/polar/webhook",{country:"US",method:"POST"});
+    assert.equal(new TextDecoder().decode(forwarded),"{}");
+  }
+});

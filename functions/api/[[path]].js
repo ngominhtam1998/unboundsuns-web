@@ -122,11 +122,26 @@ export async function onRequest(context) {
   const hasBody = req.method !== "GET" && req.method !== "HEAD";
   let resp;
   try {
+    let body = hasBody ? await req.arrayBuffer() : undefined;
+    // The live 1.12.6 server accepts only pages.dev for Polar return URLs.
+    // Always derive the return route from the verified storefront origin.
+    if (isWrite && path === "/api/billing/polar/checkout") {
+      const back = incomingUrl.origin === "https://unboundsuns.com" ? "back/portal"
+        : incomingUrl.origin === "https://www.unboundsuns.com" ? "back/www"
+        : incomingUrl.origin === "https://unboundsuns.pages.dev" ? "shop" : null;
+      if (!back) return Response.json({ message: "Use the official storefront." }, { status: 403 });
+      let payload;
+      try { payload = JSON.parse(new TextDecoder().decode(body)); } catch {}
+      if (!payload || typeof payload !== "object" || Array.isArray(payload))
+        return Response.json({ message: "Invalid checkout request." }, { status: 400 });
+      payload.returnBaseUrl = "https://unboundsuns.pages.dev/" + back;
+      body = JSON.stringify(payload);
+    }
     resp = await fetch(targetUrl, {
       method: req.method,
       redirect: "manual",
       headers: fwdHeaders,
-      body: hasBody ? await req.arrayBuffer() : undefined,
+      body,
     });
   } catch {
     return Response.json({ message: "The game service is temporarily unavailable." }, { status: 502 });

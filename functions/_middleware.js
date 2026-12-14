@@ -118,5 +118,17 @@ export async function onRequest(context) {
     return new Response(body, { status: 451, headers });
   }
 
+  // Keep old checkout links valid after a server upgrade. Never forward a
+  // session, payer details or checkout identifiers between browser origins.
+  if (url.origin === "https://unboundsuns.pages.dev" && (path === "/back/portal" || path === "/back/www")) {
+    if (request.method !== "GET" && request.method !== "HEAD")
+      return new Response(null, { status: 405, headers: { Allow: "GET, HEAD" } });
+    const shop = new URL(path === "/back/www" ? "https://www.unboundsuns.com/shop" : "https://unboundsuns.com/shop");
+    const result = url.searchParams.get("polar");
+    if (result === "complete" || result === "cancel") shop.searchParams.set("polar", result);
+    return new Response(null, { status: 303, headers: {
+      Location: shop.href, "Cache-Control": "no-store", "Referrer-Policy": "no-referrer", "X-Robots-Tag": "noindex"
+    }});
+  }
   return context.next();
 }
