@@ -1,3 +1,6 @@
 name = "unboundsuns"
 compatibility_date = "2025-01-01"
 pages_build_output_dir = "."
+
+[env.production.vars]
+UNBOUNDSUNS_VN_PLAYTEST = "1"
