@@ -123,12 +123,20 @@ export async function onRequest(context) {
   if (edgeSecret) fwdHeaders.set("X-Unbound-Edge-Secret", edgeSecret);
 
   const hasBody = req.method !== "GET" && req.method !== "HEAD";
-  const resp = await fetch(targetUrl, {
-    method: req.method,
-    redirect: "error",
-    headers: fwdHeaders,
-    body: hasBody ? await req.arrayBuffer() : undefined,
-  });
+  let resp;
+  try {
+    resp = await fetch(targetUrl, {
+      method: req.method,
+      redirect: "manual",
+      headers: fwdHeaders,
+      body: hasBody ? await req.arrayBuffer() : undefined,
+    });
+  } catch {
+    return Response.json({ message: "The game service is temporarily unavailable." }, { status: 502 });
+  }
+  if (resp.status >= 300 && resp.status < 400) {
+    return Response.json({ message: "Unexpected game service redirect." }, { status: 502 });
+  }
 
   const outHeaders = new Headers(resp.headers);
   for (const [k, v] of corsHeaders(req).entries()) outHeaders.set(k, v);
