@@ -1,3 +1,5 @@
+import { allowsVietnamPlaytest } from "./_middleware.js";
+
 const UPSTREAM = "http://api-unboundsuns.14-225-87-188.sslip.io:5188";
 const EXCLUDED_COUNTRIES = new Set(["VN"]);
 const ALLOWED_ORIGINS = new Set([
@@ -19,7 +21,7 @@ function corsHeaders(req) {
 export async function onRequest(context) {
   const req = context.request;
   const country = String(req.cf?.country || "XX").toUpperCase();
-  if (EXCLUDED_COUNTRIES.has(country)) {
+  if (EXCLUDED_COUNTRIES.has(country) && !allowsVietnamPlaytest(context, country, "/health")) {
     return new Response(JSON.stringify({ code: "region_unavailable", country, restricted: true, message: "Unbound Suns is not available in Vietnam." }), {
       status: 451,
       headers: {

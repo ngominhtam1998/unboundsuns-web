@@ -3,13 +3,10 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Pilot Support, Closed Beta &amp; FAQ — UNBOUND SUNS</title>
-  <meta name="description" content="Get support for Unbound Suns: Closed Beta access, FAQ, bug reports, billing help, and account data deletion requests." />
+  <title>Player Support &amp; FAQ — Unbound Suns</title>
+  <meta name="description" content="Get help with Unbound Suns gameplay, sign-in, purchases or account deletion. Report a bug and find the Android release on TapTap." />
   <link rel="icon" type="image/svg+xml" href="assets/img/favicon.svg" />
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Orbitron:wght@600;700;800;900&family=Rajdhani:wght@600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="assets/css/styles.css" />
+  <link rel="stylesheet" href="assets/css/styles.css?v=20261214" />
 </head>
 <body data-page="support">
   <div id="site-header"></div>
@@ -17,60 +14,58 @@
   <main>
     <section class="page-hero">
       <div class="container">
-        <div class="eyebrow">AETHERFORGE SUPPORT COMMAND</div>
-        <h1 class="section-title" style="margin-bottom:12px">PILOT <span>SUPPORT</span> &amp; FAQ</h1>
-        <p class="section-lead" style="max-width:740px">
-          Answers on gameplay mechanics, 21×17 Star Chart navigation, 100-pilot zone caps, Closed Beta recruitment, Polar Web Shop billing, and account data deletion.
-        </p>
+        <div class="eyebrow">AETHERFORGE INTERACTIVE</div>
+        <h1 class="section-title" style="margin-bottom:12px">PLAYER <span>SUPPORT</span></h1>
+        <p class="section-lead" style="max-width:720px">Find answers about flight, combat and progression, or send a report about your account or a purchase.</p>
       </div>
     </section>
 
-    <section style="padding-top:48px">
+    <section style="padding-top:40px">
       <div class="container">
-        <div id="beta-access" class="panel-box" style="margin-bottom:40px;border-color:rgba(240,185,86,0.4)">
-          <div class="eyebrow gold" style="margin-bottom:8px">PIONEER CLOSED BETA PROGRAM</div>
-          <h2 style="font-family:var(--font-display);font-size:1.35rem;margin:0 0 10px">HOW TO JOIN INTERNATIONAL CLOSED BETA</h2>
-          <p style="color:var(--text-secondary);margin:0 0 16px">
-            Unbound Suns runs international Android Closed Testing waves alongside Windows 64-bit PC playtests on our live AETHER-01 single shard. Submit your platform and region below to request an invite link, or verify your pilot account in the Command Portal.
-          </p>
-          <div style="display:flex;gap:12px;flex-wrap:wrap">
-            <a href="#ticket-dispatch" class="btn btn-gold btn-sm">Request Beta Invite</a>
-            <a href="privacy.html#data-deletion" class="btn btn-ghost btn-sm">Account &amp; Data Deletion Guide</a>
-          </div>
-        </div>
-
         <div class="split-2">
-          <div>
-            <div class="eyebrow" style="margin-bottom:8px">KNOWLEDGE BASE</div>
-            <h2 style="font-family:var(--font-display);font-size:1.35rem;margin:0 0 18px">FREQUENTLY ASKED QUESTIONS</h2>
+          <div style="min-width:0">
+            <h2 style="font-family:var(--font-display);font-size:1.3rem;margin:0 0 18px">Frequently asked questions</h2>
             <div class="faq-list" id="faq-list"></div>
+            <div id="beta-access" class="panel-box" style="margin-top:24px">
+              <div class="eyebrow gold" style="margin-bottom:8px">Getting started</div>
+              <h2 style="font-family:var(--font-display);font-size:1.1rem;margin:0 0 10px">Play on Android</h2>
+              <p style="color:var(--text-secondary);margin:0 0 16px">Check TapTap for the latest release and availability in your region.</p>
+              <a href="https://www.taptap.io/app/34309998" class="btn btn-gold btn-sm">View on TapTap</a>
+            </div>
           </div>
 
-          <div class="panel-box" id="ticket-dispatch">
-            <div class="eyebrow gold" style="margin-bottom:8px">DIRECT ENGINEERING DISPATCH</div>
-            <h2 style="font-family:var(--font-display);font-size:1.3rem;margin:0 0 16px">SUBMIT TICKET / BUG REPORT</h2>
-            <form id="support-form">
+          <div class="panel-box" id="ticket-dispatch" style="min-width:0;overflow-wrap:anywhere;scroll-margin-top:calc(var(--nav-h) + 18px)">
+            <h2 id="support-title" style="font-family:var(--font-display);font-size:1.3rem;margin:0 0 16px">Contact support</h2>
+            <form id="support-form" aria-labelledby="support-title" method="post">
               <div class="form-group">
-                <label for="sup-cat">Request Category</label>
+                <label for="sup-cat">What do you need help with?</label>
                 <select id="sup-cat">
-                  <option value="beta">Closed Beta Access Request</option>
-                  <option value="bug">Bug Report / Gameplay Issue</option>
-                  <option value="billing">Web Shop / Store Billing Inquiry</option>
-                  <option value="anticheat">Appeal / Fair Play Inquiry</option>
-                  <option value="data_deletion">Data Deletion Request (7-Day SLA)</option>
+                  <option value="bug">Gameplay or a bug</option>
+                  <option value="account">Account or sign-in</option>
+                  <option value="billing">Purchase or billing</option>
+                  <option value="beta">Game access</option>
+                  <option value="anticheat">Fair play or an appeal</option>
+                  <option value="data_deletion">Delete my account and data</option>
                 </select>
               </div>
               <div class="form-group">
-                <label for="sup-pilot">Pilot Username or Account ID</label>
-                <input id="sup-pilot" type="text" placeholder="e.g. CommanderVance" />
+                <label for="sup-pilot">Username or account ID <span id="pilot-optional">(optional)</span></label>
+                <input id="sup-pilot" type="text" maxlength="64" autocomplete="username" autocapitalize="none" spellcheck="false" />
               </div>
               <div class="form-group">
                 <label for="sup-msg">Details</label>
-                <textarea id="sup-msg" rows="5" required placeholder="Describe your device, sector ID, order reference, or request details…"></textarea>
+                <p id="support-hint" style="color:var(--text-secondary);font-size:0.9rem;margin:0 0 10px" role="status">Include your device, game version and steps to reproduce the problem.</p>
+                <textarea id="sup-msg" rows="5" minlength="10" maxlength="980" required aria-describedby="support-hint support-limit"></textarea>
+                <small id="support-limit">10–980 characters. Leave out passwords, payment details and verification codes.</small>
               </div>
-              <button type="submit" class="btn btn-cyan" style="width:100%">Send Support Dispatch</button>
+              <button type="submit" class="btn btn-cyan" style="width:100%;white-space:normal">Send report</button>
             </form>
-            <div id="support-msg" class="status-msg"></div>
+            <div id="support-msg" class="status-msg" role="status"></div>
+            <p style="margin:18px 0 0;color:var(--text-secondary);font-size:0.9rem">
+              Need a reply or want to attach a screenshot?
+              <a id="support-email" href="mailto:ngominhtam1998@gmail.com" style="color:var(--cyan);text-decoration:underline">Email support</a>.
+            </p>
+            <a href="privacy.html#data-deletion" style="display:inline-block;margin-top:12px;color:var(--cyan);font-size:0.9rem;text-decoration:underline">How account deletion works</a>
           </div>
         </div>
       </div>
@@ -79,9 +74,9 @@
 
   <div id="site-footer"></div>
 
-  <script src="assets/js/config.js"></script>
-  <script src="assets/data/catalog.js"></script>
-  <script src="assets/js/layout.js"></script>
-  <script src="assets/js/account.js"></script>
+  <script src="assets/js/config.js?v=20261214"></script>
+  <script src="assets/data/catalog.js?v=20261214"></script>
+  <script src="assets/js/layout.js?v=20261214"></script>
+  <script src="assets/js/account.js?v=20261214"></script>
 </body>
 </html>

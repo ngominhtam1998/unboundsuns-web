@@ -1,3 +1,5 @@
+import { allowsVietnamPlaytest } from "../_middleware.js";
+
 const UPSTREAM = "http://api-unboundsuns.14-225-87-188.sslip.io:5188";
 const EXCLUDED_COUNTRIES = new Set(["VN"]);
 const ALLOWED_ORIGINS = new Set([
@@ -38,9 +40,12 @@ export async function onRequest(context) {
   const restricted = EXCLUDED_COUNTRIES.has(country);
   const isPolarWebhook = req.method === "POST" && path === "/api/billing/polar/webhook";
 
-  // Defense-in-depth VN geo-block on every API route (including /api/auth/login, /api/me, /api/auth/register, /api/billing/polar/checkout)
-  if (restricted && !isPolarWebhook) {
-    return new Response(JSON.stringify({ code: "region_unavailable", country, restricted: true, message: "Unbound Suns is not available in Vietnam." }), {
+  // Keep checkout restricted independently of playtest access.
+  if (restricted && !isPolarWebhook && !allowsVietnamPlaytest(context, country, path)) {
+    const message = context.env?.UNBOUNDSUNS_VN_PLAYTEST === "1"
+      ? "This service is unavailable during the Vietnam playtest."
+      : "Unbound Suns is not available in Vietnam.";
+    return new Response(JSON.stringify({ code: "region_unavailable", country, restricted: true, message }), {
       status: 451,
       headers: {
         "Content-Type": "application/json; charset=utf-8",

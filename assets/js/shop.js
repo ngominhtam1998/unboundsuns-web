@@ -1,354 +1,292 @@
-/**
- * Official Standalone Web Shop powered by POLAR Merchant of Record (Global USD · −30% Direct)
- * Flow:
- *   1. Browser checks GET /api/region (Cloudflare Edge geo-block excludes Vietnam)
- *   2. POST /api/billing/polar/checkout validates Pilot ID on AETHER-01 & creates Polar Checkout Session server-side
- *   3. Browser redirects straight to Polar Hosted Checkout (Visa, Mastercard, Apple Pay, Google Pay — PCI-DSS Level 1)
- *   4. Polar fires Standard Webhooks HMAC-SHA256 order.paid -> POST /api/billing/polar/webhook -> instant in-game credit
- */
+/** The checkout service validates the recipient and creates a hosted Polar session. */
 (function initPolarWebShop() {
   const cat = window.UNBOUND_CATALOG;
   const cfg = window.UNBOUND_CONFIG || {};
-  const polar = cfg.polar || { mode: "live", currency: "USD" };
   const apiBase = (cfg.apiBase || "").replace(/\/$/, "");
-  if (!cat) return;
+  const byId = (id) => document.getElementById(id);
+  const availability = byId("shop-availability");
+  if (!cat) {
+    availability.textContent = "The shop could not load. Please refresh the page.";
+    return;
+  }
 
-  const bundlesEl = document.getElementById("shop-bundles");
-  const goldEl = document.getElementById("shop-gold");
-  const returnBanner = document.getElementById("polar-return-banner");
-  const firstTimeToggle = document.getElementById("first-time-toggle");
-  const pilotInput = document.getElementById("pilot-bind-input");
-  const pilotBtn = document.getElementById("pilot-bind-btn");
-  const pilotState = document.getElementById("pilot-bind-state");
-  const modal = document.getElementById("checkout-modal");
-  const modalBody = document.getElementById("checkout-modal-body");
-
-  let linkedPilot = localStorage.getItem("unboundsuns_webshop_pilot") || "";
-  if (pilotInput && linkedPilot) pilotInput.value = linkedPilot;
-  let regionRestricted = false;
+  const bundlesEl = byId("shop-bundles");
+  const goldEl = byId("shop-gold");
+  const returnBanner = byId("polar-return-banner");
+  const firstTimeToggle = byId("first-time-toggle");
+  const pilotInput = byId("pilot-bind-input");
+  const pilotState = byId("pilot-bind-state");
+  const clearButton = byId("pilot-clear-btn");
+  const modal = byId("checkout-modal");
+  const modalBody = byId("checkout-modal-body");
+  const pilotKey = "unboundsuns_webshop_pilot";
+  let linkedPilot = "";
+  let regionState = "checking";
+  let pendingCheckout = null;
 
   function escapeHtml(str) {
     return String(str).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   }
+  const format = (amount) => amount.toLocaleString("en-US");
 
-  // Enforce Cloudflare Edge regional check (exclude Vietnam from web checkout)
-  (async function checkRegion() {
-    if (!apiBase) return;
+  function updatePilotBanner(saved = true) {
+    pilotInput.value = linkedPilot;
+    pilotState.textContent = linkedPilot
+      ? `${saved ? "Saved in this browser" : "Selected for this visit"} · ${linkedPilot}`
+      : "Save a username or account ID in this browser, or enter it at checkout.";
+    clearButton.hidden = !linkedPilot;
+    clearButton.style.display = linkedPilot ? "inline-flex" : "none";
+  }
+
+  function savePilot(value) {
+    linkedPilot = value;
+    let saved = true;
     try {
-      const r = await fetch(`${apiBase}/api/region`, { cache: "no-store" });
-      if (!r.ok) return;
-      const d = await r.json();
-      regionRestricted = !!d.restricted;
-      if (regionRestricted && returnBanner && !returnBanner.textContent.trim()) {
-        returnBanner.className = "status-msg show err";
-        returnBanner.innerHTML = "<strong>Region Restricted:</strong> Unbound Suns and its Official Web Shop are not available in Vietnam.";
-      }
-      if (regionRestricted) {
-        renderBundles();
-        renderGoldPacks();
-      }
-    } catch (_) {}
-  })();
-
-  // Handle Polar return query params
-  (function handleReturnParams() {
-    if (!returnBanner) return;
-    const params = new URLSearchParams(window.location.search);
-    const status = params.get("polar");
-    const sku = params.get("sku") || "";
-    const pilot = params.get("pilot") || linkedPilot;
-    if (status === "complete") {
-      returnBanner.className = "status-msg show ok";
-      returnBanner.innerHTML = `<strong>Checkout Completed!</strong> Order for <code>${escapeHtml(sku || "Citadel Package")}</code> is being credited automatically to Pilot <strong>${escapeHtml(pilot || "your account")}</strong> via verified Polar Webhook. Log in to AETHER-01 to see your Gold &amp; Sovereign Seals.`;
-    } else if (status === "cancel") {
-      returnBanner.className = "status-msg show info";
-      returnBanner.textContent = "Checkout was cancelled — no charge was made. You can select another package anytime.";
+      if (value) localStorage.setItem(pilotKey, value);
+      else localStorage.removeItem(pilotKey);
+    } catch (_) {
+      saved = false;
     }
-  })();
-
-  function updatePilotBanner() {
-    if (!pilotState) return;
-    if (linkedPilot) {
-      pilotState.innerHTML = `<span style="color:var(--green)">● Linked Pilot: <strong>${escapeHtml(linkedPilot)}</strong></span>`;
-    } else {
-      pilotState.innerHTML = `<span style="color:var(--text-muted)">Enter your exact in-game Pilot Username or Account ID for instant verified delivery.</span>`;
-    }
+    updatePilotBanner(saved);
   }
 
-  if (pilotBtn && pilotInput) {
-    pilotBtn.addEventListener("click", () => {
-      const val = pilotInput.value.trim();
-      if (!val || val.length < 3) {
-        pilotState.innerHTML = `<span style="color:var(--red)">Please enter a valid Pilot Username or Account ID (min 3 characters).</span>`;
-        return;
-      }
-      linkedPilot = val;
-      localStorage.setItem("unboundsuns_webshop_pilot", linkedPilot);
-      updatePilotBanner();
-    });
-  }
+  try { linkedPilot = localStorage.getItem(pilotKey) || ""; } catch (_) { /* Storage is optional. */ }
   updatePilotBanner();
+  byId("pilot-bind-form").addEventListener("submit", (event) => {
+    event.preventDefault();
+    const value = pilotInput.value.trim();
+    if (value.length < 3) {
+      pilotState.textContent = "Enter a username or account ID of at least 3 characters.";
+      pilotInput.focus();
+      return;
+    }
+    savePilot(value);
+  });
+  clearButton.addEventListener("click", () => {
+    savePilot("");
+    pilotInput.focus();
+  });
 
-  const SILVER_ICON = `<img src="assets/img/icons/silver_coin.png?v=20261121f" alt="Silver" title="Silver" class="silver-icon" />`;
-  const GOLD_ICON = `<img src="assets/img/icons/gold_coin.png?v=20261121f" alt="Gold" title="Gold" class="gold-icon" />`;
-  const ALLOY_ICON = `<img src="assets/img/icons/nano_alloy.png?v=20261121f" alt="Nano-Alloy" title="Nano-Alloy" class="alloy-icon" />`;
+  // A return URL is not proof of a paid or fulfilled order.
+  const params = new URLSearchParams(window.location.search);
+  if (params.get("polar") === "complete") {
+    returnBanner.className = "status-msg show info";
+    returnBanner.textContent = "You’re back from Polar. Check your receipt for payment confirmation and open the game to check delivery.";
+  } else if (params.get("polar") === "cancel") {
+    returnBanner.className = "status-msg show info";
+    returnBanner.textContent = "You left Polar checkout. Check your order status before trying again.";
+  }
+
+  const icons = {
+    Gold: ["gold", "gold_coin"],
+    Silver: ["silver", "silver_coin"],
+    "Nano-Alloy": ["alloy", "nano_alloy"]
+  };
 
   function formatPerkCurrency(str) {
-    return String(str)
-      .replace(/\b([\d,]+)\s*Gold\b/g, `<span class="gold-amt">$1${GOLD_ICON}</span>`)
-      .replace(/\b([\d,]+)\s*Silver\b/g, `<span class="silver-amt">$1${SILVER_ICON}</span>`)
-      .replace(/\b([\d,]+)\s*Nano-Alloy\b/g, `<span class="alloy-amt">$1${ALLOY_ICON}</span>`);
+    return escapeHtml(str).replace(/\b([\d,]+)\s*(Gold|Silver|Nano-Alloy)\b/g, (_, value, label) => {
+      const [type, filename] = icons[label];
+      return `<span class="${type}-amt">${value} <img src="assets/img/icons/${filename}.png" alt="${label}" title="${label}" class="${type}-icon" /></span>`;
+    });
   }
 
-  const isStoreEnabled = () => polar.mode === "live" && !!apiBase && !regionRestricted;
-
-  function buttonLabel() {
-    if (regionRestricted) return "Unavailable in Region";
-    return polar.mode === "live" ? "Checkout via Polar" : "Opening Soon";
+  function priceAndAction(item) {
+    const active = regionState === "available";
+    const label = active ? "Review" : regionState === "checking" ? "Checking…" : "Unavailable";
+    return `<div class="shop-footer" style="margin-top:auto;flex-wrap:wrap">
+      <div class="shop-price">$${item.priceUsd.toFixed(2)} <span style="font-size:0.8rem;color:var(--text-secondary)">USD</span></div>
+      <button type="button" class="btn ${item.highlight || item.popular ? "btn-gold" : "btn-cyan"} btn-sm"
+        data-buy-sku="${item.sku}" aria-haspopup="dialog" aria-label="${label} ${escapeHtml(item.title)}" ${active ? "" : "disabled"}>${label}</button>
+    </div>`;
   }
 
   function renderBundles() {
-    if (!bundlesEl) return;
-    bundlesEl.innerHTML = cat.shopBundles.map((b) => {
-      const saved = (b.inAppUsd - b.priceUsd).toFixed(2);
-      return `
-        <article class="shop-card ${b.highlight ? "featured" : ""}">
-          <span class="shop-badge">${b.badge}</span>
-          <div class="shop-icon-wrap">
-            <img src="${b.icon}" alt="${b.title}" loading="lazy" />
-          </div>
-          <h3>${b.title}</h3>
-          <ul class="shop-perks">
-            ${b.perks.map((p) => `<li>${formatPerkCurrency(p)}</li>`).join("")}
-          </ul>
-          <div class="shop-footer">
-            <div>
-              <div class="price-compare">
-                <span class="price-old">$${b.inAppUsd.toFixed(2)}</span>
-                <span class="price-save">−${b.discountPct}% · SAVE $${saved}</span>
-              </div>
-              <div class="shop-price">$${b.priceUsd.toFixed(2)} <span style="font-size:0.75rem;color:var(--text-muted)">USD</span></div>
-            </div>
-            <button type="button" class="btn ${b.highlight ? "btn-gold" : "btn-cyan"} btn-sm" data-buy-sku="${b.sku}" ${regionRestricted ? "disabled" : ""}>${buttonLabel()}</button>
-          </div>
-        </article>
-      `;
-    }).join("");
+    bundlesEl.innerHTML = cat.shopBundles.map((item) => `
+      <article class="shop-card" style="min-width:0">
+        ${item.badge ? `<span class="shop-badge">${escapeHtml(item.badge)}</span>` : ""}
+        <div class="shop-icon-wrap"><img src="${item.icon}" alt="" loading="lazy" /></div>
+        <h3>${escapeHtml(item.title)}</h3>
+        <ul class="shop-perks">
+          ${item.perks.map((p) => `<li>${formatPerkCurrency(p)}</li>`).join("")}
+        </ul>
+        ${priceAndAction(item)}
+      </article>
+    `).join("");
   }
 
   function renderGoldPacks() {
-    if (!goldEl) return;
-    const isFirst = !firstTimeToggle || firstTimeToggle.checked;
-
-    goldEl.innerHTML = cat.goldPacks.map((g) => {
-      const bonusGold = isFirst ? g.baseGold : g.repeatBonus;
-      const totalGold = g.baseGold + bonusGold;
-      const saved = (g.inAppUsd - g.priceUsd).toFixed(2);
-      const bonusLabel = isFirst
-        ? `2× FIRST-TIME BONUS (+${g.baseGold.toLocaleString()} GOLD)`
-        : (g.repeatBonus > 0 ? `+${g.repeatBonus.toLocaleString()} REPEAT BONUS GOLD` : `STANDARD TOP-UP RESERVE`);
-
+    const first = firstTimeToggle.checked;
+    goldEl.innerHTML = cat.goldPacks.map((item) => {
+      const bonus = first ? item.baseGold : item.repeatBonus;
       return `
-        <article class="shop-card ${g.popular ? "featured" : ""}">
-          <span class="shop-badge">${g.badge}</span>
-          <div class="gold-amount">${totalGold.toLocaleString()} <img src="assets/img/icons/gold_coin.png?v=20261121f" alt="Gold" title="Gold" class="gold-icon" style="width:24px;height:24px;vertical-align:-4px" /> <span style="font-size:1rem;color:var(--gold)">GOLD</span></div>
-          <div class="gold-bonus-line">${bonusLabel}</div>
-          <div class="gold-seals-line">Base ${g.baseGold.toLocaleString()} Gold · Includes <strong style="color:#fff">+${g.seals.toLocaleString()} Sovereign Seals (◊)</strong></div>
-          <div style="font-family:var(--font-display);font-size:0.95rem;color:var(--text-secondary);margin-bottom:16px">${g.title}</div>
-          <div class="shop-footer" style="margin-top:auto">
-            <div>
-              <div class="price-compare">
-                <span class="price-old">$${g.inAppUsd.toFixed(2)}</span>
-                <span class="price-save">−${g.discountPct}% · SAVE $${saved}</span>
-              </div>
-              <div class="shop-price">$${g.priceUsd.toFixed(2)}</div>
-            </div>
-            <button type="button" class="btn ${g.popular ? "btn-gold" : "btn-cyan"} btn-sm" data-buy-sku="${g.sku}" ${regionRestricted ? "disabled" : ""}>${buttonLabel()}</button>
+        <article class="shop-card" style="min-width:0">
+          <h3>${escapeHtml(item.title)}</h3>
+          <div class="gold-amount">${format(item.baseGold + bonus)}
+            <img src="assets/img/icons/gold_coin.png" alt="" width="24" height="24" />
+            <span style="font-size:1rem">Gold</span>
           </div>
+          <div class="gold-bonus-line">${first ? "First purchase" : "Repeat purchase"}${bonus ? ` · Includes ${format(bonus)} bonus Gold` : ""}</div>
+          <div class="gold-seals-line">${format(item.baseGold)} base Gold · ${format(item.seals)} Sovereign Seals</div>
+          ${priceAndAction(item)}
         </article>
       `;
     }).join("");
   }
 
-  function getItemBySku(sku) {
-    const bundle = cat.shopBundles.find((b) => b.sku === sku);
-    const gold = cat.goldPacks.find((g) => g.sku === sku);
-    const item = bundle || gold;
-    if (!item) return null;
-    const isFirst = !firstTimeToggle || firstTimeToggle.checked;
-    const deliverySummary = bundle
-      ? bundle.perks.join(" · ")
-      : `${(gold.baseGold + (isFirst ? gold.baseGold : gold.repeatBonus)).toLocaleString()} Total Gold + ${gold.seals.toLocaleString()} Sovereign Seals (◊)`;
-    return { item, bundle, gold, deliverySummary, saved: (item.inAppUsd - item.priceUsd).toFixed(2) };
+  function renderShop() {
+    renderBundles();
+    renderGoldPacks();
+  }
+
+  async function checkRegion() {
+    if (!apiBase || cfg.polar?.mode !== "live") {
+      regionState = "offline";
+      availability.textContent = "Checkout is currently unavailable.";
+    } else {
+      try {
+        const response = await fetch(`${apiBase}/api/region`, { cache: "no-store" });
+        const data = await response.json().catch(() => ({}));
+        if (response.status === 451 || data.restricted) {
+          regionState = "restricted";
+          availability.textContent = "Checkout is unavailable in your region.";
+        } else if (response.ok && data.restricted === false) {
+          regionState = "available";
+        } else {
+          throw new Error("Missing region status");
+        }
+      } catch (_) {
+        regionState = "offline";
+        availability.textContent = "We couldn’t check regional availability. Refresh the page to try again.";
+      }
+    }
+    renderShop();
   }
 
   function openCheckout(sku) {
-    if (!modal || !modalBody || regionRestricted) return;
-    const ctx = getItemBySku(sku);
-    if (!ctx) return;
-    const { item, deliverySummary, saved } = ctx;
-    const live = isStoreEnabled();
+    if (regionState !== "available" || modal.open) return;
+    const item = [...cat.shopBundles, ...cat.goldPacks].find((product) => product.sku === sku);
+    if (!item) return;
+    const summary = item.perks
+      ? item.perks.map(escapeHtml).join(" · ")
+      : `First purchase of this pack · ${format(2 * item.baseGold)} Gold<br>
+         Repeat purchase · ${format(item.baseGold + item.repeatBonus)} Gold<br>
+         Both include ${format(item.seals)} Sovereign Seals.<br>
+         Your account history determines the bonus.`;
 
     modalBody.innerHTML = `
-      <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px;padding-right:46px">
-        <div class="eyebrow gold">POLAR GLOBAL CHECKOUT</div>
-        <span class="card-brand-pill">${live ? "POLAR SECURE" : "RESTRICTED"}</span>
+      <div class="panel-box" style="padding:16px;margin-bottom:16px">
+        <strong>${escapeHtml(item.title)}</strong>
+        <div class="shop-price">$${item.priceUsd.toFixed(2)} USD</div>
+        <div style="margin-top:10px;font-size:0.9rem;color:var(--text-secondary)">${summary}</div>
       </div>
-
-      <div class="panel-box" style="padding:16px;margin-bottom:16px;border-color:rgba(240,185,86,0.34)">
-        <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:14px;flex-wrap:wrap">
-          <div>
-            <strong style="font-family:var(--font-display);font-size:1.08rem;display:block">${item.title}</strong>
-            <span style="font-size:0.84rem;color:var(--text-secondary)">Server SKU: <code>${item.sku}</code></span>
+      <form id="polar-checkout-form" method="post">
+        <div class="co-grid-2">
+          <div class="form-group" style="min-width:0">
+            <label for="co-pilot">Username or account ID</label>
+            <input id="co-pilot" type="text" required minlength="3" maxlength="64" autocomplete="off"
+              autocapitalize="none" spellcheck="false" value="${escapeHtml(pilotInput.value.trim())}" aria-describedby="co-hint" />
           </div>
-          <div style="text-align:right">
-            <div class="price-compare" style="justify-content:flex-end">
-              <span class="price-old">$${item.inAppUsd.toFixed(2)}</span>
-              <span class="price-save">SAVE $${saved} (−30%)</span>
-            </div>
-            <div style="font-family:var(--font-display);font-size:1.45rem;font-weight:900;color:var(--gold-bright)">$${item.priceUsd.toFixed(2)} USD</div>
+          <div class="form-group" style="min-width:0">
+            <label for="co-email">Receipt email (optional)</label>
+            <input id="co-email" type="email" autocomplete="email" />
           </div>
         </div>
-        <div style="margin-top:10px;padding-top:10px;border-top:1px solid rgba(116,178,255,0.12);font-size:0.85rem;color:var(--text-secondary)">
-          <strong style="color:var(--cyan)">Fulfillment:</strong> ${deliverySummary}
-        </div>
-      </div>
-
-      <div id="co-stage">
-        <form id="polar-checkout-form" novalidate>
-          <div class="co-grid-2">
-            <div class="form-group">
-              <label for="co-pilot">Target Pilot Username / Account ID *</label>
-              <input id="co-pilot" type="text" required placeholder="e.g. CommanderVance" value="${escapeHtml(linkedPilot)}" />
-              <div class="field-err" id="err-pilot"></div>
-            </div>
-            <div class="form-group">
-              <label for="co-email">Receipt Email (Optional)</label>
-              <input id="co-email" type="email" placeholder="pilot@example.com" />
-              <div class="field-err" id="err-email"></div>
-            </div>
-          </div>
-
-          <div class="panel-box" style="padding:14px;margin-bottom:14px;background:rgba(4,9,20,0.75)">
-            <div style="font-family:var(--font-tech);font-size:0.78rem;letter-spacing:0.14em;color:var(--cyan);margin-bottom:8px">HOSTED BY POLAR (MERCHANT OF RECORD · ZERO CARD DATA ON GAME SERVER)</div>
-            <div class="visa-badges">
-              <span class="visa-badge">VISA</span>
-              <span class="visa-badge">MASTERCARD</span>
-              <span class="visa-badge">APPLE PAY</span>
-              <span class="visa-badge">GOOGLE PAY</span>
-              <span class="visa-badge">GLOBAL TAX HANDLED</span>
-            </div>
-          </div>
-
-          <label style="display:flex;align-items:flex-start;gap:10px;font-size:0.86rem;color:var(--text-secondary);margin:8px 0 16px;cursor:pointer">
-            <input id="co-agree" type="checkbox" style="margin-top:3px;accent-color:var(--gold)" checked />
-            <span>I confirm I am located outside restricted regions (Vietnam excluded) and accept the <a href="terms.html" target="_blank" style="color:var(--cyan);text-decoration:underline">Terms of Service</a>.</span>
-          </label>
-
-          <div id="co-error" class="status-msg err" style="margin:0 0 14px"></div>
-
-          <button type="submit" class="btn btn-gold" style="width:100%" id="co-submit-btn" ${live ? "" : "disabled"}>
-            Continue to Polar Secure Checkout ($${item.priceUsd.toFixed(2)} USD)
-          </button>
-
-          <div style="margin-top:12px;text-align:center;font-size:0.79rem;color:var(--text-muted)">
-            Merchant of Record: Polar Software Inc. · Verified Standard Webhooks Fulfillment to AETHER-01
-          </div>
-        </form>
-      </div>
+        <p id="co-hint" style="font-size:0.9rem;color:var(--text-secondary);margin:0 0 16px">Double-check the recipient. Items go to the account entered above.</p>
+        <label style="display:flex;align-items:flex-start;gap:10px;font-size:0.9rem;margin:0 0 16px;cursor:pointer">
+          <input id="co-agree" type="checkbox" required style="margin-top:3px;accent-color:var(--gold)" />
+          <span>I confirm that I’m outside Vietnam and other restricted regions. I agree to the
+            <a href="terms.html" target="_blank" rel="noopener" style="color:var(--cyan);text-decoration:underline">Terms of Service</a>.
+          </span>
+        </label>
+        <div id="co-error" class="status-msg err" role="alert" style="margin:0 0 14px;overflow-wrap:anywhere"></div>
+        <button type="submit" class="btn btn-gold" style="width:100%;white-space:normal" id="co-submit-btn">Continue to Polar</button>
+      </form>
     `;
-
+    // Native dialog keeps focus in the order review and restores it when dismissed.
+    modal.showModal();
     modal.classList.add("open");
-    wirePolarForm(ctx);
-  }
-
-  function wirePolarForm(ctx) {
-    const form = document.getElementById("polar-checkout-form");
-    if (!form) return;
-
-    const elPilot = document.getElementById("co-pilot");
-    const elEmail = document.getElementById("co-email");
-    const elAgree = document.getElementById("co-agree");
-    const elErr = document.getElementById("co-error");
-    const elBtn = document.getElementById("co-submit-btn");
-
-    const showErr = (msg) => {
-      if (!elErr) return;
-      elErr.className = "status-msg show err";
-      elErr.textContent = msg;
-    };
-
-    form.addEventListener("submit", async (e) => {
-      e.preventDefault();
-      form.querySelectorAll(".field-err").forEach((el) => (el.textContent = ""));
-      if (elErr) { elErr.className = "status-msg err"; elErr.textContent = ""; }
-
-      if (regionRestricted) {
-        showErr("Purchases are not available in Vietnam.");
-        return;
-      }
-      if (!elAgree.checked) {
-        showErr("Please accept the Terms of Service and region confirmation to proceed.");
-        return;
-      }
-
-      const pilot = elPilot.value.trim();
-      const email = elEmail.value.trim();
-      if (pilot.length < 3) {
-        const ep = document.getElementById("err-pilot");
-        if (ep) ep.textContent = "Target Pilot Username / Account ID is required (min 3 characters).";
-        return;
-      }
-      if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-        const ee = document.getElementById("err-email");
-        if (ee) ee.textContent = "Invalid email format.";
-        return;
-      }
-
-      linkedPilot = pilot;
-      localStorage.setItem("unboundsuns_webshop_pilot", linkedPilot);
-      if (pilotInput) pilotInput.value = linkedPilot;
-      updatePilotBanner();
-
-      elBtn.disabled = true;
-      elBtn.textContent = "Verifying Pilot & Creating Polar Checkout…";
-      try {
-        const returnBaseUrl = `${window.location.origin}${window.location.pathname}`;
-        const resp = await fetch(`${apiBase}/api/billing/polar/checkout`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json", Accept: "application/json" },
-          body: JSON.stringify({
-            pilotRef: pilot,
-            sku: ctx.item.sku,
-            email: email || null,
-            returnBaseUrl
-          })
-        });
-        const data = await resp.json().catch(() => ({}));
-        if (!resp.ok || !data.checkoutUrl) {
-          throw new Error(data.message || data.code || `Checkout initialization failed (HTTP ${resp.status}).`);
-        }
-        window.location.href = data.checkoutUrl;
-      } catch (err) {
-        elBtn.disabled = false;
-        elBtn.textContent = `Continue to Polar Secure Checkout ($${ctx.item.priceUsd.toFixed(2)} USD)`;
-        showErr(err.message || "Could not initialize Polar checkout.");
-      }
+    modal.querySelector(".modal-dialog").scrollTop = 0;
+    byId("polar-checkout-form").addEventListener("submit", (event) => {
+      event.preventDefault();
+      createCheckout(item);
     });
   }
 
-  document.addEventListener("click", (e) => {
-    const btn = e.target.closest("[data-buy-sku]");
-    if (btn && !btn.disabled) openCheckout(btn.dataset.buySku);
-  });
+  async function createCheckout(item) {
+    if (regionState !== "available" || pendingCheckout || !byId("co-agree").checked) return;
+    const pilot = byId("co-pilot");
+    const email = byId("co-email");
+    const agree = byId("co-agree");
+    const submit = byId("co-submit-btn");
+    const error = byId("co-error");
+    const recipient = pilot.value.trim();
+    error.className = "status-msg err";
+    if (recipient.length < 3) {
+      error.textContent = "Enter a username or account ID of at least 3 characters.";
+      error.classList.add("show");
+      pilot.focus();
+      return;
+    }
 
-  if (modal) {
-    const close = () => modal.classList.remove("open");
-    modal.querySelector("[data-close-modal]")?.addEventListener("click", close);
-    modal.addEventListener("click", (e) => { if (e.target === modal) close(); });
+    const controller = new AbortController();
+    pendingCheckout = controller;
+    submit.disabled = agree.disabled = true;
+    pilot.readOnly = email.readOnly = true;
+    submit.textContent = "Checking order…";
+    try {
+      const response = await fetch(`${apiBase}/api/billing/polar/checkout`, {
+        method: "POST",
+        signal: controller.signal,
+        headers: { "Content-Type": "application/json", Accept: "application/json" },
+        body: JSON.stringify({
+          pilotRef: recipient,
+          sku: item.sku,
+          email: email.value.trim() || null,
+          returnBaseUrl: `${window.location.origin}${window.location.pathname}`
+        })
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok || !data.checkoutUrl) {
+        if (response.status === 451) {
+          regionState = "restricted";
+          availability.textContent = "Checkout is unavailable in your region.";
+          error.textContent = availability.textContent;
+          renderShop();
+        } else if (response.status >= 500 || data.code === "unknown_sku") {
+          error.textContent = "Checkout for this item is temporarily unavailable. Please try again later.";
+        } else {
+          error.textContent = data.message || "Could not open checkout. Check the recipient and try again.";
+        }
+        error.classList.add("show");
+        return;
+      }
+      if (modal.open && !controller.signal.aborted) {
+        window.location.href = data.checkoutUrl;
+      }
+    } catch (_) {
+      error.textContent = "Could not connect to checkout. Please try again.";
+      error.classList.add("show");
+    } finally {
+      if (pendingCheckout === controller) pendingCheckout = null;
+      submit.disabled = agree.disabled = regionState !== "available";
+      pilot.readOnly = email.readOnly = false;
+      submit.textContent = submit.disabled ? "Unavailable" : "Continue to Polar";
+    }
   }
 
-  firstTimeToggle?.addEventListener("change", renderGoldPacks);
-  renderBundles();
-  renderGoldPacks();
+  document.addEventListener("click", (event) => {
+    const button = event.target.closest("[data-buy-sku]");
+    if (button && !button.disabled) openCheckout(button.dataset.buySku);
+  });
+  modal.querySelector("[data-close-modal]").addEventListener("click", () => modal.close());
+  modal.addEventListener("click", (event) => { if (event.target === modal) modal.close(); });
+  modal.addEventListener("close", () => {
+    pendingCheckout?.abort();
+    pendingCheckout = null;
+    modal.classList.remove("open");
+    modalBody.replaceChildren();
+  });
+  firstTimeToggle.addEventListener("change", renderGoldPacks);
+  renderShop();
+  checkRegion();
 })();

@@ -9,30 +9,10 @@ window.UNBOUND_CONFIG = {
   supportEmail: "ngominhtam1998@gmail.com",
 
   // Same-origin Cloudflare Pages Functions HTTPS API proxy (/health, /api/*)
-  apiBase: (typeof window !== "undefined" && window.location && window.location.protocol === "https:")
-    ? window.location.origin
-    : "https://unboundsuns.pages.dev",
+  apiBase: location.protocol === "https:" || ["localhost", "127.0.0.1"].includes(location.hostname)
+    ? location.origin : "",
 
-  // Exact topology synced with Assets/Resources/OpenWorld/map_manifest.json
-  shardInfo: {
-    name: "AETHER-01 GLOBAL SHARD",
-    region: "Global Single-Shard (International)",
-    tickRate: "20 Hz Authoritative UDP",
-    matrixDims: "21×17 Matrix",
-    sectorCount: 349,
-    stationCount: 16,      // 11 Blue Safe Citadels + 5 Yellow Outpost Citadels
-    landmarkCount: 24,     // 6 Portals + 6 Ore Belts + 6 Wrecks + 6 Boss Hazards
-    zonePilotCap: 100,
-    protocolVersion: 2
-  },
-
-  links: {
-    googlePlay: "#play-modal",
-    discord: "https://discord.gg/",
-    youtube: "https://youtube.com/",
-    x: "https://x.com/",
-    pcDownload: "#play-modal"
-  },
+  links: { tapTap: 'https://www.taptap.io/app/34309998' },
 
   // Official Standalone Web Shop powered by POLAR (Global Merchant of Record · USD · VN Excluded)
   // Server-side checkout session creation (POST /api/billing/polar/checkout) keeps all API keys off the client.

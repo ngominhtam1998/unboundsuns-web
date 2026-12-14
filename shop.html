@@ -3,13 +3,10 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Official Web Shop (−30% Direct via Polar) — UNBOUND SUNS</title>
-  <meta name="description" content="Official standalone Polar Web Shop for Unbound Suns. Save 30% vs in-app mobile store pricing on all 9 Citadel Gold Packs, 30-Day Premium Pass, and Armada Bundles with Visa, Mastercard, Apple Pay, and Google Pay." />
+  <title>Web Shop — Unbound Suns</title>
+  <meta name="description" content="Compare Unbound Suns bundles, Premium Pass benefits and Gold packs. Review the recipient and total before continuing to Polar." />
   <link rel="icon" type="image/svg+xml" href="assets/img/favicon.svg" />
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Orbitron:wght@600;700;800;900&family=Rajdhani:wght@600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="assets/css/styles.css?v=20261121f" />
+  <link rel="stylesheet" href="assets/css/styles.css?v=20261214" />
 </head>
 <body data-page="shop">
   <div id="site-header"></div>
@@ -17,104 +14,68 @@
   <main>
     <section class="page-hero">
       <div class="container">
-        <div class="eyebrow gold">OFFICIAL DIRECT-TO-PILOT STOREFRONT · POWERED BY POLAR</div>
-        <h1 class="section-title" style="margin-bottom:12px">CITADEL <span>WEB SHOP</span> · SAVE 30%</h1>
-        <p class="section-lead" style="max-width:780px">
-          Direct international checkout powered by <strong>Polar</strong> (Visa, Mastercard, Apple Pay &amp; Google Pay) with <strong>30% lower prices than in-app mobile store pricing</strong> across all 9 official Citadel packs. Every purchase credits automatically to your shared AETHER-01 account across PC and Mobile.
-        </p>
-        <div class="visa-badges" style="margin-top:18px">
-          <span class="visa-badge">POLAR MERCHANT OF RECORD</span>
-          <span class="visa-badge">VISA</span>
-          <span class="visa-badge">MASTERCARD</span>
-          <span class="visa-badge">APPLE / GOOGLE PAY</span>
-          <span class="visa-badge" style="border-color:rgba(56,242,158,0.45);color:var(--green)">GLOBAL USD · VN EXCLUDED</span>
-          <span class="visa-badge" style="border-color:rgba(240,185,86,0.45);color:var(--gold-bright)">−30% VS IN-APP</span>
-        </div>
+        <div class="eyebrow gold">UNBOUND SUNS</div>
+        <h1 class="section-title" style="margin-bottom:12px">WEB <span>SHOP</span></h1>
+        <p class="section-lead" style="max-width:720px">Choose a bundle, a Premium Pass or a Gold pack for your pilot. Prices are in USD. Review your order and available payment methods on Polar.</p>
       </div>
     </section>
 
-    <section style="padding-top:42px">
+    <section style="padding-top:40px">
       <div class="container">
-        <div id="polar-return-banner" class="status-msg" style="margin:0 0 20px"></div>
-
-        <!-- Regional Compliance Notice (Global USD, 100% Excluding Vietnam) -->
+        <div id="polar-return-banner" class="status-msg" role="status" style="margin:0 0 20px;overflow-wrap:anywhere"></div>
         <div class="region-notice">
-          <div>
-            <strong>GLOBAL INTERNATIONAL WEB STORE (USD · POLAR MERCHANT OF RECORD)</strong> — Operated independently outside mobile app stores for international players. Restricted territories (including Vietnam) are excluded at Cloudflare Edge and checkout level.
-          </div>
-          <span style="font-family:var(--font-tech);font-weight:700;letter-spacing:0.12em;color:var(--cyan)">ZERO APP-STORE MARKUP</span>
+          <span id="shop-availability" role="status">The web shop is unavailable in Vietnam. Other regional restrictions may apply.</span>
+          <a href="#gold-packs" style="color:var(--cyan);text-decoration:underline">Jump to Gold packs</a>
         </div>
 
-        <!-- Pilot Account Binding Bar -->
         <div class="pilot-bind-bar">
-          <div>
-            <div style="font-family:var(--font-display);font-size:1rem;margin-bottom:4px">1. LINK YOUR PILOT ACCOUNT</div>
-            <div id="pilot-bind-state" style="font-size:0.9rem"></div>
+          <div style="min-width:0;overflow-wrap:anywhere">
+            <label for="pilot-bind-input" style="font-family:var(--font-display);font-size:1rem">Recipient (optional)</label>
+            <div id="pilot-bind-state" style="font-size:0.9rem;margin-top:4px" role="status"></div>
           </div>
-          <div class="pilot-bind-form">
-            <input id="pilot-bind-input" class="input-tech" type="text" placeholder="Enter Pilot Username or Account ID…" aria-label="Pilot Username or Account ID" />
-            <button type="button" class="btn btn-cyan btn-sm" id="pilot-bind-btn">Bind Pilot ID</button>
-          </div>
+          <form class="pilot-bind-form" id="pilot-bind-form" style="min-width:0">
+            <input id="pilot-bind-input" class="input-tech" type="text" maxlength="64" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="Username or account ID" style="min-width:0;max-width:100%" />
+            <button type="submit" class="btn btn-cyan btn-sm" id="pilot-bind-btn">Save pilot</button>
+            <button type="button" class="btn btn-ghost btn-sm" id="pilot-clear-btn" hidden style="display:none">Clear</button>
+          </form>
         </div>
 
-        <!-- Featured Bundles (3 Official Packs) -->
-        <div style="display:flex;justify-content:space-between;align-items:flex-end;flex-wrap:wrap;gap:14px;margin-bottom:20px">
-          <div>
-            <div class="eyebrow gold">SPECIAL BUNDLES &amp; VIP PASS</div>
-            <h2 style="font-family:var(--font-display);margin:6px 0 0;font-size:1.55rem">FEATURED CITADEL PACKAGES</h2>
-          </div>
-          <span style="color:var(--text-secondary);font-size:0.9rem">Exact server SKUs · Verified double-entry credit</span>
-        </div>
+        <noscript>Enable JavaScript to view the shop and review an order.</noscript>
+        <h2 style="font-family:var(--font-display);font-size:1.4rem;margin:0 0 20px">Bundles &amp; Premium Pass</h2>
         <div class="shop-bundles-grid" id="shop-bundles"></div>
 
-        <!-- 6 Tiered Gold Reserves -->
-        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:16px;margin-bottom:22px">
-          <div>
-            <div class="eyebrow">DIRECT GOLD RESERVES · ALL 6 TIERS</div>
-            <h2 style="font-family:var(--font-display);margin:6px 0 0;font-size:1.55rem">GOLD TOP-UP VAULTS (−30% DIRECT)</h2>
-          </div>
+        <div id="gold-packs" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;margin-bottom:12px;scroll-margin-top:calc(var(--nav-h) + 18px)">
+          <h2 style="font-family:var(--font-display);margin:0;font-size:1.4rem">Gold packs</h2>
           <label class="toggle-switch">
-            <input type="checkbox" id="first-time-toggle" checked />
-            <span>Preview First-Time 2× Gold Bonus</span>
+            <input type="checkbox" id="first-time-toggle" aria-describedby="gold-hint" />
+            <span>Preview first purchase</span>
           </label>
         </div>
+        <p id="gold-hint" style="color:var(--text-secondary);margin:0 0 22px;max-width:78ch">The first purchase of each pack size doubles its base Gold. Later purchases earn the repeat amount. Your account history determines which amount you receive.</p>
         <div class="gold-grid" id="shop-gold"></div>
 
-        <!-- Security & Delivery Guarantee -->
-        <div class="panel-box" style="margin-top:48px;border-color:rgba(56,232,255,0.26)">
-          <div class="eyebrow" style="margin-bottom:10px">HOW DIRECT WEB TOP-UP WORKS</div>
-          <div class="split-2">
-            <div>
-              <h3 style="font-family:var(--font-display);font-size:1.06rem;margin:0 0 8px">Why is Web Store 30% Cheaper?</h3>
-              <p style="color:var(--text-secondary);font-size:0.92rem;margin:0">
-                By purchasing directly on our standalone web portal with Visa or Mastercard, we pass the 30% platform distribution fee savings straight back to pilots while delivering the exact same Gold, Sovereign Seals (◊), Premium Pass days, and first-time 2× bonuses.
-              </p>
-            </div>
-            <div>
-              <h3 style="font-family:var(--font-display);font-size:1.06rem;margin:0 0 8px">Cryptographic Polar Webhook Delivery</h3>
-              <p style="color:var(--text-secondary);font-size:0.92rem;margin:0">
-                Every completed order is verified on <strong>AETHER-01</strong> via Polar's Standard Webhooks HMAC-SHA256 signature (<code>POST /api/billing/polar/webhook</code>) with idempotent double-entry SQLite ledger protection.
-              </p>
-            </div>
-          </div>
+        <div class="panel-box" style="margin-top:40px">
+          <h2 style="font-family:var(--font-display);font-size:1.1rem;margin:0 0 10px">Missing a purchase?</h2>
+          <p style="color:var(--text-secondary);margin:0">Check the pilot on your order and look for your Polar receipt. If you were charged and the items are missing,
+            <a href="support.html?category=billing#ticket-dispatch" style="color:var(--cyan);text-decoration:underline">contact support</a> with your order reference before buying again.</p>
         </div>
       </div>
     </section>
   </main>
 
-  <!-- Visa / Mastercard Direct Checkout Modal -->
-  <div class="modal-backdrop" id="checkout-modal" role="dialog" aria-modal="true" aria-label="Visa Card Checkout">
-    <div class="modal-dialog">
-      <button type="button" class="modal-close" data-close-modal aria-label="Close">&times;</button>
+  <dialog class="modal-backdrop" id="checkout-modal" aria-labelledby="checkout-title" style="width:100%;height:100%;max-width:none;max-height:none;border:0;color:inherit">
+    <div class="modal-dialog" style="padding:clamp(16px,4vw,30px)">
+      <button type="button" class="modal-close" data-close-modal aria-label="Close order review" autofocus>&times;</button>
+      <h2 id="checkout-title" style="font-family:var(--font-display);font-size:1.2rem;margin:0 42px 16px 0">Review order</h2>
       <div id="checkout-modal-body"></div>
     </div>
-  </div>
+  </dialog>
 
   <div id="site-footer"></div>
 
-  <script src="assets/js/config.js?v=20261210a"></script>
-  <script src="assets/data/catalog.js?v=20261210a"></script>
-  <script src="assets/js/layout.js?v=20261210a"></script>
-  <script src="assets/js/shop.js?v=20261210a"></script>
+  <script src="assets/js/config.js?v=20261214"></script>
+  <script src="assets/data/catalog.js?v=20261214"></script>
+  <script src="assets/js/layout.js?v=20261214"></script>
+  <script src="assets/js/shop.js?v=20261214"></script>
 </body>
 </html>

@@ -1,23 +1,57 @@
 const EXCLUDED_COUNTRIES = new Set(["VN"]);
 
-const BLOCKED_HTML = `<!DOCTYPE html>
+// Only the exact Pages environment binding "1" opens the Vietnam playtest.
+// Billing and other API routes stay closed. The region endpoint still reports
+// the purchase restriction even when pilots can sign in and play.
+const PLAYTEST_API = new Map([
+  ["/api/region", "GET"],
+  ["/api/me", "GET"],
+  ["/api/auth/register", "POST"],
+  ["/api/auth/login", "POST"],
+  ["/api/auth/logout", "POST"],
+  ["/api/feedback", "POST"],
+]);
+
+export function allowsVietnamPlaytest({ env, request }, country, path) {
+  if (country !== "VN" || env?.UNBOUNDSUNS_VN_PLAYTEST !== "1") return false;
+  // A historical Pages deployment URL must not keep the trial open after rollback.
+  if (new URL(request.url).hostname !== "unboundsuns.pages.dev") return false;
+  const method = request.method;
+  if (path === "/api" || path.startsWith("/api/")) {
+    const allowed = PLAYTEST_API.get(path);
+    return allowed !== undefined && (method === allowed || method === "OPTIONS" ||
+      (method === "HEAD" && allowed === "GET"));
+  }
+  return method === "GET" || method === "HEAD" || (path === "/health" && method === "OPTIONS");
+}
+
+const BLOCKED_HTML = `<!doctype html>
 <html lang="en">
 <head>
-  <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <meta name="robots" content="noindex, nofollow" />
-  <title>451 — Unavailable For Legal Reasons</title>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Regional availability | Unbound Suns</title>
   <style>
-    body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: #070d16; color: #dbe7f5; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; padding: 24px; }
-    main { max-width: 520px; background: #0d1726; border: 1px solid #1e3554; border-radius: 10px; padding: 28px 32px; text-align: center; }
-    h1 { margin: 0 0 12px; font-size: 1.35rem; color: #7ee3ff; }
-    p { margin: 0; color: #9fb4ce; line-height: 1.6; font-size: 0.96rem; }
+    * { box-sizing: border-box; }
+    body { margin: 0; min-height: 100vh; display: grid; place-items: center; padding: 24px; color: #f1f5ff;
+      background: radial-gradient(ellipse at top right,#15314b,transparent 65%),#070c14;
+      font: 1rem/1.65 system-ui, sans-serif; }
+    main { width: min(100%, 550px); }
+    strong { font-size: .88rem; letter-spacing: .14em; color: #ffbf54; }
+    h1 { margin: 18px 0; font-size: clamp(1.75rem,5vw,2.4rem); line-height: 1.15; }
+    p { color: #c1cfdf; }
+    p[lang] { padding-top: 20px; border-top: 1px solid #b9cdee40; }
+    small { color: #a7b2c2; }
   </style>
 </head>
 <body>
   <main>
-    <h1>451 — Unavailable For Legal Reasons</h1>
-    <p>This service is not available in Vietnam due to regional distribution restrictions.</p>
+    <strong>✦ &nbsp; UNBOUND SUNS</strong>
+    <h1>Unavailable in your region</h1>
+    <p>Unbound Suns is unavailable in Vietnam due to regional distribution restrictions.</p>
+    <p lang="vi">Unbound Suns hiện chưa được phân phối tại Việt Nam. Bạn không thể truy cập dịch vụ từ khu vực này.</p>
+    <small>HTTP 451 · Unavailable for legal reasons</small>
   </main>
 </body>
 </html>`;
@@ -28,10 +62,10 @@ export async function onRequest(context) {
   const path = url.pathname.replace(/\/+$/, "").toLowerCase() || "/";
   const country = String(request.cf?.country || "").toUpperCase();
 
-  // Only exempt Polar server-to-server webhook delivery (HMAC-SHA256 verified upstream)
+  // Polar server-to-server delivery is independent of playtest access.
   const isPolarWebhook = request.method === "POST" && path === "/api/billing/polar/webhook";
 
-  if (!isPolarWebhook && EXCLUDED_COUNTRIES.has(country)) {
+  if (!isPolarWebhook && EXCLUDED_COUNTRIES.has(country) && !allowsVietnamPlaytest(context, country, path)) {
     const accept = (request.headers.get("Accept") || "").toLowerCase();
     const wantsJson =
       path.startsWith("/api/") ||
@@ -59,7 +93,9 @@ export async function onRequest(context) {
           code: "region_unavailable",
           country,
           restricted: true,
-          message: "Unbound Suns is not available in Vietnam.",
+          message: context.env?.UNBOUNDSUNS_VN_PLAYTEST === "1"
+            ? "This service is unavailable during the Vietnam playtest."
+            : "Unbound Suns is not available in Vietnam.",
         })
       : BLOCKED_HTML;
 

@@ -1,18 +1,4 @@
-/**
- * Interactive 21×17 Galactic Sector Matrix Star Chart
- * Pixel-faithful port of Assets/Scripts/Gui/Combat/OpenWorldWorldMapRenderer.cs:
- * - Exact 21×17 square matrix (Cols A–U, Rows 1–17) from map_manifest.json
- * - Exact Unity chamfered holo-tiles & Color32 palette (Blue/Yellow/Red/Black)
- * - Exact OpenWorldWorldMapStationGraphic procedural emblems:
- *     * Station (16): 6-tower golden-ivory hexagonal Citadel fortress + cyan beacon core
- *     * Portal  (6):  Cyan-violet wormhole ring + 4 cardinal white stabilizer pylons
- *     * OreBelt (6):  Emerald octagon + 3 angled crystal shards
- *     * Wreck   (6):  Amber diamond salvage frame + gold crossed hull ribs (X-frame)
- *     * Hazard  (6):  Crimson warning triangle inside danger ring + hot-pink bio-hazard hex core
- * - Exact 4-layer rotating Central PK Zone Black-Hole VFX using real Unity sprites:
- *     cloud.png (crimson halo) + twister.png (amber accretion) + vortex.png (crimson inflow) + blackhole.png
- * - Live Shortest-Path Warp Route Plotter from Hearthwell (A1)
- */
+// Read-only star chart. Grid coordinates and jump gates come from the exported map.
 (async function initStarAtlas() {
   const canvas = document.getElementById("atlas-canvas");
   if (!canvas) return;
@@ -20,101 +6,50 @@
   const ctx = canvas.getContext("2d");
   const dossierEl = document.getElementById("atlas-dossier");
   const searchInput = document.getElementById("atlas-search-input");
-  const filterBtns = document.querySelectorAll("[data-filter]");
+  const filterBtns = document.querySelectorAll(".atlas-toolbar [data-filter]");
+
 
   const PALETTE = {
-    Blue:   { fill: "rgba(10,38,76,0.90)",  core: "rgba(16,58,112,0.86)", rim: "#34b2ff", top: "#8ce0ff", pip: "#38e8ff" },
-    Yellow: { fill: "rgba(66,44,8,0.92)",   core: "rgba(96,64,12,0.88)",  rim: "#ffc026", top: "#ffe68a", pip: "#ffd24d" },
-    Red:    { fill: "rgba(74,12,20,0.92)",  core: "rgba(110,18,30,0.88)", rim: "#ff3e44", top: "#ff9191", pip: "#ff5c60" },
-    Black:  { fill: "rgba(20,8,34,0.94)",   core: "rgba(38,14,62,0.90)",  rim: "#bc48ff", top: "#e696ff", pip: "#d75fff" }
+    Blue:   { color: "#68bffa", fill: "#123250", line: "#295676", pvp: "No PvP", ores: "Ferrite" },
+    Yellow: { color: "#ffcd77", fill: "#432f1b", line: "#775730", pvp: "Knockdown", ores: "Argent" },
+    Red:    { color: "#ff8581", fill: "#451d29", line: "#783547", pvp: "Full loot", ores: "Aurum" },
+    Black:  { color: "#be9ffa", fill: "#2c2146", line: "#543f7a", pvp: "Full loot", ores: "Plasmite, Voidite" }
   };
-
-  const LANDMARK_META = {
-    Station: { label: "Orbital Citadel",     color: "#ffe280" },
-    Portal:  { label: "Warp Portal",         color: "#55f5ff" },
-    OreBelt: { label: "Rich Ore Belt",       color: "#2dffb4" },
-    Wreck:   { label: "Ancient Shipwreck",   color: "#ff9b2d" },
-    Hazard:  { label: "Abyssal Boss Zone",   color: "#ff3769" },
-    PK:      { label: "3×3 Central PK Core", color: "#ff2e88" }
-  };
-
-  const SILVER_IMG = `<img src="assets/img/icons/silver_coin.png?v=20261121f" alt="Silver" title="Silver" class="silver-icon" />`;
-  const ALLOY_IMG = `<img src="assets/img/icons/nano_alloy.png?v=20261121f" alt="Nano-Alloy" title="Nano-Alloy" class="alloy-icon" />`;
-  const fmtSilver = (n) => `<span class="silver-amt">${n}${SILVER_IMG}</span>`;
-  const fmtAlloy = (n) => `<span class="alloy-amt">${n}${ALLOY_IMG}</span>`;
-
-  const RULES = {
-    Blue:   { pvp: "Safe Zone (Zero PvP)", ores: "Ferrite Ore (T1)", bounty: `Mob ${fmtSilver("120")} ${fmtAlloy("2")} · Boss ${fmtSilver("900")} ${fmtAlloy("15")}`, respawn: "Mob 45s (11s crowded) · Boss 3m" },
-    Yellow: { pvp: "Knockdown (8% Dur / 10% Ore)", ores: "Argent Ore (T2)", bounty: `Mob ${fmtSilver("260")} ${fmtAlloy("4")} · Boss ${fmtSilver("2,200")} ${fmtAlloy("28")}`, respawn: "Mob 75s (19s crowded) · Boss 4m" },
-    Red:    { pvp: "Full-Loot PvP", ores: "Aurum Ore (T3)", bounty: `Mob ${fmtSilver("520")} ${fmtAlloy("7")} · Boss ${fmtSilver("4,800")} ${fmtAlloy("50")}`, respawn: "Mob 100s (25s crowded) · Boss 5m" },
-    Black:  { pvp: "Unrestricted Full-Loot PvP", ores: "Plasmite (T4) · Voidite (T5)", bounty: `Mob ${fmtSilver("1,600")} ${fmtAlloy("14")} · Boss ${fmtSilver("12,000")} ${fmtAlloy("95")}`, respawn: "Mob 120s (30s crowded) · Boss 7m" }
-  };
-
-  // Load real Unity Black Hole VFX sprites and pre-tint them onto offscreen canvases to match BuildPkBlackHoleVfx
-  function loadTintedSprite(src, tintColor) {
-    const entry = { img: null, ready: false };
-    const raw = new Image();
-    raw.onload = () => {
-      if (!tintColor) {
-        entry.img = raw;
-        entry.ready = true;
-        return;
-      }
-      const off = document.createElement("canvas");
-      off.width = raw.naturalWidth || 128;
-      off.height = raw.naturalHeight || 128;
-      const octx = off.getContext("2d");
-      octx.drawImage(raw, 0, 0);
-      octx.globalCompositeOperation = "multiply";
-      octx.fillStyle = tintColor;
-      octx.fillRect(0, 0, off.width, off.height);
-      octx.globalCompositeOperation = "destination-in";
-      octx.drawImage(raw, 0, 0);
-      entry.img = off;
-      entry.ready = true;
-    };
-    raw.src = src;
-    return entry;
-  }
-
-  const pkSprites = {
-    cloud:     loadTintedSprite("assets/img/map/cloud.png", "rgb(242, 41, 97)"),
-    twister:   loadTintedSprite("assets/img/map/twister.png", "rgb(255, 163, 46)"),
-    vortex:    loadTintedSprite("assets/img/map/vortex.png", "rgb(255, 71, 107)"),
-    blackhole: loadTintedSprite("assets/img/map/blackhole.png", null)
+  const landmarks = {
+    Station: "Orbital citadel", Portal: "Warp portal", OreBelt: "Rich ore belt",
+    Wreck: "Ancient wreck", Hazard: "Boss hazard", PK: "Central core"
   };
 
   let atlas;
   try {
-    const resp = await fetch("assets/data/world-atlas.json");
-    atlas = await resp.json();
-  } catch (_) {
-    if (dossierEl) dossierEl.innerHTML = `<p style="color:var(--red)">Failed to load map_manifest 349-sector data.</p>`;
+    const response = await fetch("assets/data/world-atlas.json");
+    if (!response.ok) throw new Error();
+    atlas = await response.json();
+  } catch {
+    dossierEl.textContent = "The star chart could not load. Check your connection and refresh the page.";
     return;
   }
 
-  const zoneMap = new Map(atlas.zones.map((z) => [z.id, z]));
-  const COLS = atlas.cols || 21;
-  const ROWS = atlas.rows || 17;
-  const startId = atlas.start || "station_a";
-
+  const zoneMap = new Map(atlas.zones.map(z => [z.id, z]));
+  const {cols: COLS, rows: ROWS, start: startId} = atlas;
+  const grid = new Map();
+  for (const z of atlas.zones) {
+    const radius = z.pk ? 1 : 0;
+    for (let c = z.c - radius; c <= z.c + radius; c++) {
+      for (let r = z.r - radius; r <= z.r + radius; r++) grid.set(c + "," + r, z);
+    }
+  }
+  let selected = zoneMap.get(startId);
+  let hovered = null;
   let activeFilter = "ALL";
-  let selectedId = "central_pk_zone";
-  let hoveredId = null;
-  let routePath = [startId];
-  let routeEdgeSet = new Set();
-
-  let scale = 1;
-  let offsetX = 0;
-  let offsetY = 0;
-  let dragging = false;
-  let dragStart = { x: 0, y: 0 };
-  let movedDistance = 0;
-  let width = 880, height = 590;
-  let animTime = 0;
-
-  function colLabel(c) { return String.fromCharCode(65 + c); }
-  function edgeKey(a, b) { return a < b ? `${a}|${b}` : `${b}|${a}`; }
+  let route = [startId], showPath = false;
+  let scale = 1, offsetX = 0, offsetY = 0;
+  let width = 0, height = 0, frame = 0;
+  const clamp = (v, low, high) => Math.min(high, Math.max(low, v));
+  const colLabel = c => String.fromCharCode(65 + c);
+  const requestDraw = () => {
+    if (!frame) frame = requestAnimationFrame(() => { frame = 0; draw(); });
+  };
 
   function findShortestPath(fromId, toId) {
     if (fromId === toId) return [fromId];
@@ -133,38 +68,31 @@
         }
       }
     }
-    if (!parent.has(toId)) return [toId];
+    if (!parent.has(toId)) return [];
     const path = [];
     for (let cur = toId; cur !== null; cur = parent.get(cur)) path.push(cur);
     path.reverse();
     return path;
   }
 
-  function cellSize() {
-    const padLeft = 36, padRight = 24, padTop = 36, padBottom = 22;
-    return Math.min((width - padLeft - padRight) / COLS, (height - padTop - padBottom) / ROWS) * scale;
-  }
 
-  function boardOrigin() {
-    const cs = cellSize();
-    const bw = COLS * cs;
-    const bh = ROWS * cs;
-    return {
-      ox: (width - bw) / 2 + 10 + offsetX,
-      oy: (height - bh) / 2 + 8 + offsetY,
-      cs
-    };
-  }
-
-  function zoneScreenCenter(z) {
-    const { ox, oy, cs } = boardOrigin();
-    return { sx: ox + (z.c + 0.5) * cs, sy: oy + (z.r + 0.5) * cs, cs };
+  function board() {
+    const cs = Math.max(1, Math.min((width - 32) / COLS, (height - 32) / ROWS)) * scale;
+    const mx = Math.max(0, (COLS * cs + 32 - width) / 2);
+    const my = Math.max(0, (ROWS * cs + 32 - height) / 2);
+    offsetX = clamp(offsetX, -mx, mx);
+    offsetY = clamp(offsetY, -my, my);
+    const ox = (width - COLS * cs) / 2 + 8 + offsetX;
+    const oy = (height - ROWS * cs) / 2 + 8 + offsetY;
+    const x = c => ox + (c + .5) * cs;
+    const y = r => oy + (r + .5) * cs;
+    return { ox, oy, cs, x, y };
   }
 
   function matchesFilter(z) {
     if (activeFilter === "ALL") return true;
     if (activeFilter === "STATION") return z.lm === "Station";
-    if (activeFilter === "LANDMARK") return !!z.lm && z.lm !== "Station";
+    if (activeFilter === "LANDMARK") return !!z.lm && !z.pk && z.lm !== "Station";
     return z.t === activeFilter;
   }
 
@@ -217,7 +145,7 @@
     ctx.closePath();
   }
 
-  // ---------- Exact Ports of OpenWorldWorldMapStationGraphic Emblems ----------
+  // Icons shared by the map and its key.
   function drawStationEmblem(c, cx, cy, r) {
     drawNgon(c, cx, cy, r * 1.55, r * 1.55, 16, 0, "rgba(255,210,75,0.16)");
     drawNgon(c, cx, cy, r * 1.25, r * 1.25, 16, 0, "rgba(90,235,255,0.22)");
@@ -306,424 +234,355 @@
       const kind = el.dataset.legendKind;
       const lctx = el.getContext("2d");
       if (!lctx) return;
-      lctx.clearRect(0, 0, el.width, el.height);
+      el.width = el.height = 64;
       drawLandmarkEmblem(lctx, kind, el.width / 2, el.height / 2, el.width * 0.34);
     });
   }
 
+
+  // Load real Unity Black Hole VFX sprites and pre-tint them onto offscreen canvases to match BuildPkBlackHoleVfx
+  function loadTintedSprite(src, tintColor) {
+    const entry = { img: null, ready: false };
+    const raw = new Image();
+    raw.onload = () => {
+      requestDraw();
+      if (!tintColor) {
+        entry.img = raw;
+        entry.ready = true;
+        return;
+      }
+      const off = document.createElement("canvas");
+      off.width = raw.naturalWidth || 128;
+      off.height = raw.naturalHeight || 128;
+      const octx = off.getContext("2d");
+      octx.drawImage(raw, 0, 0);
+      octx.globalCompositeOperation = "multiply";
+      octx.fillStyle = tintColor;
+      octx.fillRect(0, 0, off.width, off.height);
+      octx.globalCompositeOperation = "destination-in";
+      octx.drawImage(raw, 0, 0);
+      entry.img = off;
+      entry.ready = true;
+    };
+    raw.src = src;
+    return entry;
+  }
+
+  const pkSprites = {
+    cloud:     loadTintedSprite("assets/img/map/cloud.png", "rgb(242, 41, 97)"),
+    twister:   loadTintedSprite("assets/img/map/twister.png", "rgb(255, 163, 46)"),
+    vortex:    loadTintedSprite("assets/img/map/vortex.png", "rgb(255, 71, 107)"),
+    blackhole: loadTintedSprite("assets/img/map/blackhole.png", null)
+  };
+
+
   function resize() {
-    const rect = canvas.parentElement.getBoundingClientRect();
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const rect = canvas.getBoundingClientRect();
+    const dpr = Math.min(window.devicePixelRatio || 1, 2.5);
     width = rect.width;
     height = rect.height;
     canvas.width = Math.round(width * dpr);
     canvas.height = Math.round(height * dpr);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    draw();
+    requestDraw();
   }
 
   function draw() {
+    if (!width || !height) return;
     ctx.clearRect(0, 0, width, height);
-    const { ox, oy, cs } = boardOrigin();
-    const bw = COLS * cs;
-    const bh = ROWS * cs;
-
-    // 1. Subtle matrix grid & Column (A–U) / Row (1–17) headers
-    ctx.strokeStyle = "rgba(56, 232, 255, 0.055)";
-    ctx.lineWidth = 1;
-    for (let c = 0; c <= COLS; c++) {
-      const x = ox + c * cs;
-      ctx.beginPath(); ctx.moveTo(x, oy); ctx.lineTo(x, oy + bh); ctx.stroke();
+    const { cs, x, y } = board();
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(21, 21, width - 21, height - 21);
+    ctx.clip();
+    const path = new Set(showPath ? route : []);
+    for (const z of atlas.zones) {
+      const sx = x(z.c), sy = y(z.r);
+      const half = cs * (z.pk ? 1.44 : .425);
+      if (sx < -half || sy < -half || sx > width + half || sy > height + half) continue;
+      const pal = PALETTE[z.t];
+      const isSelected = selected === z;
+      const onPath = path.has(z.id);
+      ctx.save();
+      ctx.globalAlpha = matchesFilter(z) || isSelected || onPath || hovered === z ? 1 : .16;
+      drawChamferedRect(sx, sy, half, half, half * .3);
+      ctx.fillStyle = z.pk ? "#1e112a" : pal.fill;
+      ctx.fill();
+      ctx.lineWidth = isSelected ? 2.5 : hovered === z || onPath ? 1.7 : 1;
+      ctx.strokeStyle = isSelected || onPath ? "#ffbf54" : hovered === z ? "#fff" : z.pk ? "#bd629e" : pal.line;
+      ctx.stroke();
+      if (z.pk) {
+        for (const [sprite, size] of [[pkSprites.cloud, 2], [pkSprites.twister, 1.8], [pkSprites.vortex, 1.5], [pkSprites.blackhole, 1.1]]) {
+          if (!sprite.ready) continue;
+          const side = half * size;
+          ctx.drawImage(sprite.img, sx - side / 2, sy - side / 2, side, side);
+        }
+        ctx.font = "bold " + clamp(cs * .46, 10, 22) + "px sans-serif";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillStyle = "#fff";
+        ctx.fillText("PK", sx, sy);
+      } else if (z.lm) {
+        drawLandmarkEmblem(ctx, z.lm, sx, sy, half * .83);
+      } else {
+        const r = clamp(cs * .085, 1.2, 4);
+        ctx.beginPath();
+        ctx.arc(sx, sy, r, 0, Math.PI * 2);
+        ctx.fillStyle = onPath ? "#ffdf99" : pal.color;
+        ctx.fill();
+      }
+      ctx.restore();
     }
-    for (let r = 0; r <= ROWS; r++) {
-      const y = oy + r * cs;
-      ctx.beginPath(); ctx.moveTo(ox, y); ctx.lineTo(ox + bw, y); ctx.stroke();
-    }
+    ctx.restore();
 
-    const hdrSize = Math.max(9, Math.min(12, cs * 0.40));
-    ctx.font = `700 ${hdrSize}px Rajdhani, sans-serif`;
-    ctx.fillStyle = "rgba(116, 198, 255, 0.72)";
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
+    ctx.font = "500 " + clamp(cs * .46, 9, 12) + "px sans-serif";
     for (let c = 0; c < COLS; c++) {
-      ctx.fillText(colLabel(c), ox + (c + 0.5) * cs, oy - Math.max(11, cs * 0.44));
+      ctx.fillStyle = c === selected.c ? "#ffbf54" : "#98aabc";
+      if (x(c) > 20) ctx.fillText(colLabel(c), x(c), 11);
     }
-    ctx.textAlign = "right";
     for (let r = 0; r < ROWS; r++) {
-      ctx.fillText(String(r + 1), ox - Math.max(8, cs * 0.30), oy + (r + 0.5) * cs);
+      ctx.fillStyle = r === selected.r ? "#ffbf54" : "#98aabc";
+      if (y(r) > 20) ctx.fillText(String(r + 1), 11, y(r));
     }
-
-    // 2. Draw 656 warp lanes
-    for (let i = 0; i < atlas.edges.length; i++) {
-      const [aId, bId] = atlas.edges[i];
-      const a = zoneMap.get(aId);
-      const b = zoneMap.get(bId);
-      if (!a || !b) continue;
-      const p1 = zoneScreenCenter(a);
-      const p2 = zoneScreenCenter(b);
-      const k = edgeKey(aId, bId);
-      const isRoute = routeEdgeSet.has(k);
-      const isSelEdge = aId === selectedId || bId === selectedId;
-      const vis = matchesFilter(a) || matchesFilter(b);
-
-      ctx.beginPath();
-      ctx.moveTo(p1.sx, p1.sy);
-      ctx.lineTo(p2.sx, p2.sy);
-      if (isRoute) {
-        ctx.strokeStyle = "#ffe194";
-        ctx.lineWidth = Math.max(2.4, cs * 0.11);
-      } else if (isSelEdge) {
-        ctx.strokeStyle = "rgba(56, 232, 255, 0.85)";
-        ctx.lineWidth = Math.max(1.8, cs * 0.08);
-      } else {
-        ctx.strokeStyle = vis ? "rgba(96, 170, 235, 0.25)" : "rgba(96, 170, 235, 0.05)";
-        ctx.lineWidth = 1;
-      }
-      ctx.stroke();
-    }
-
-    // 3. Draw 348 chamfered holo-tiles + exact Unity procedural landmark emblems
-    let pkZone = null;
-    for (let i = 0; i < atlas.zones.length; i++) {
-      const z = atlas.zones[i];
-      if (z.pk) { pkZone = z; continue; }
-      const { sx, sy } = zoneScreenCenter(z);
-      if (sx < -cs || sx > width + cs || sy < -cs || sy > height + cs) continue;
-
-      const pal = PALETTE[z.t] || PALETTE.Blue;
-      const match = matchesFilter(z);
-      const isSel = z.id === selectedId;
-      const isHov = z.id === hoveredId;
-      const onPath = routePath.includes(z.id);
-
-      const half = cs * 0.41;
-      const ch = Math.max(2, half * 0.28);
-
-      ctx.save();
-      ctx.globalAlpha = match || onPath || isSel ? 1 : 0.18;
-
-      // Drop shadow & chamfered body
-      drawChamferedRect(sx + 1.2, sy + 1.5, half, half, ch);
-      ctx.fillStyle = "rgba(0,0,0,0.65)";
-      ctx.fill();
-
-      drawChamferedRect(sx, sy, half, half, ch);
-      ctx.fillStyle = pal.fill;
-      ctx.fill();
-
-      drawChamferedRect(sx, sy, half * 0.72, half * 0.72, ch * 0.72);
-      ctx.fillStyle = pal.core;
-      ctx.fill();
-
-      drawChamferedRect(sx, sy, half, half, ch);
-      ctx.lineWidth = isSel ? 2.4 : (onPath ? 1.8 : 1.15);
-      ctx.strokeStyle = isSel ? "#ffe194" : (onPath ? "#38e8ff" : pal.rim);
-      ctx.stroke();
-
-      // Lit top highlight bar
-      ctx.beginPath();
-      ctx.moveTo(sx - half + ch, sy - half);
-      ctx.lineTo(sx + half - ch, sy - half);
-      ctx.lineWidth = 1.4;
-      ctx.strokeStyle = pal.top;
-      ctx.stroke();
-
-      if (z.lm && LANDMARK_META[z.lm]) {
-        // Accent inner frame + exact OpenWorldWorldMapStationGraphic procedural emblem!
-        drawChamferedRect(sx, sy, half * 0.84, half * 0.84, ch * 0.82);
-        ctx.lineWidth = 1.2;
-        ctx.strokeStyle = LANDMARK_META[z.lm].color;
-        ctx.stroke();
-        drawLandmarkEmblem(ctx, z.lm, sx, sy, cs * 0.34);
-      } else {
-        // Crisp glowing center node pip (matching OpenWorldWorldMapNodeGraphic)
-        ctx.beginPath();
-        ctx.arc(sx, sy, Math.max(2.0, cs * 0.095), 0, Math.PI * 2);
-        ctx.fillStyle = "rgba(6,10,18,0.9)";
-        ctx.fill();
-        ctx.beginPath();
-        ctx.arc(sx, sy, Math.max(1.4, cs * 0.072), 0, Math.PI * 2);
-        ctx.fillStyle = pal.pip;
-        ctx.fill();
-        if (z.t === "Black") {
-          ctx.beginPath();
-          ctx.arc(sx, sy, Math.max(0.9, cs * 0.036), 0, Math.PI * 2);
-          ctx.fillStyle = "#ff415f";
-          ctx.fill();
-        }
-      }
-
-      if (isHov && !isSel) {
-        drawChamferedRect(sx, sy, half + 2.5, half + 2.5, ch + 1);
-        ctx.lineWidth = 1.6;
-        ctx.strokeStyle = "#ffffff";
-        ctx.stroke();
-      }
-      ctx.restore();
-    }
-
-    // 4. Draw 3×3 CENTRAL PK ZONE with exact 4-layer rotating Unity Black-Hole VFX!
-    if (pkZone) {
-      const { sx, sy } = zoneScreenCenter(pkZone);
-      const half = cs * 1.46;
-      const box = half * 2;
-      const ch = half * 0.14;
-      const isSel = pkZone.id === selectedId;
-      const match = matchesFilter(pkZone);
-
-      ctx.save();
-      ctx.globalAlpha = match || isSel ? 1 : 0.25;
-
-      // 3×3 Chamfered dark fortress frame
-      drawChamferedRect(sx, sy, half, half, ch);
-      ctx.fillStyle = "rgba(18, 5, 28, 0.96)";
-      ctx.fill();
-      ctx.lineWidth = isSel ? 3 : 2.2;
-      ctx.strokeStyle = isSel ? "#ffe194" : "#ff367e";
-      ctx.stroke();
-
-      // Clip Black-Hole VFX cleanly inside the 3×3 tile
-      ctx.save();
-      drawChamferedRect(sx, sy, half - 2, half - 2, ch);
-      ctx.clip();
-
-      const drawRotLayer = (sprite, sizeRatio, angle, alpha) => {
-        if (!sprite.ready || !sprite.img) return;
-        const sz = box * sizeRatio;
-        ctx.save();
-        ctx.translate(sx, sy);
-        ctx.rotate(angle);
-        ctx.globalAlpha = alpha;
-        ctx.drawImage(sprite.img, -sz / 2, -sz / 2, sz, sz);
-        ctx.restore();
-      };
-
-      const pulse = 0.44 + 0.14 * Math.sin(animTime * 2.1);
-      drawRotLayer(pkSprites.cloud, 0.96, animTime * 0.12, pulse);
-      drawRotLayer(pkSprites.twister, 0.78, animTime * 0.65, 0.90);
-      drawRotLayer(pkSprites.vortex, 0.64, -animTime * 1.05, 0.88);
-      drawRotLayer(pkSprites.blackhole, 0.52, animTime * 0.22, 1.0);
-      ctx.restore();
-
-      // 12 Port Anchor notches (3 per side)
-      ctx.fillStyle = "#ff91b8";
-      for (let k = -1; k <= 1; k++) {
-        const off = k * cs;
-        ctx.fillRect(sx + off - 2, sy - half - 2, 4, 4);
-        ctx.fillRect(sx + off - 2, sy + half - 2, 4, 4);
-        ctx.fillRect(sx - half - 2, sy + off - 2, 4, 4);
-        ctx.fillRect(sx + half - 2, sy + off - 2, 4, 4);
-      }
-
-      // Crisp PK badge & bottom caption
-      ctx.font = `800 ${Math.max(10, cs * 0.42)}px Orbitron, sans-serif`;
-      ctx.fillStyle = "#ffffff";
-      ctx.textAlign = "center";
-      ctx.textBaseline = "middle";
-      ctx.shadowColor = "rgba(0,0,0,0.95)";
-      ctx.shadowBlur = 8;
-      ctx.fillText("PK", sx, sy);
-
-      if (cs >= 20) {
-        ctx.font = `700 ${Math.max(8, cs * 0.27)}px Rajdhani, sans-serif`;
-        ctx.fillStyle = "#ffc2dc";
-        ctx.fillText("CENTRAL PK ZONE", sx, sy + half * 0.80);
-      }
-      ctx.shadowBlur = 0;
-      ctx.restore();
-    }
-
-    // 5. Smart-clamped floating labels (NEVER overlap A–U headers or canvas edges!)
-    const labelTargets = [zoneMap.get(startId), zoneMap.get(selectedId), zoneMap.get(hoveredId)].filter(Boolean);
-    const drawnLabels = new Set();
-    for (const z of labelTargets) {
-      if (drawnLabels.has(z.id) || z.pk) continue;
-      drawnLabels.add(z.id);
-      const { sx, sy } = zoneScreenCenter(z);
-      const tag = `${z.name.toUpperCase()} (${z.g})`;
-      ctx.font = "700 11px Rajdhani, sans-serif";
-      const tw = ctx.measureText(tag).width + 12;
-      const lx = Math.max(tw / 2 + 8, Math.min(width - tw / 2 - 8, sx));
-      const placeBelow = z.r <= 1;
-      const ty = placeBelow ? sy + cs * 0.68 : sy - cs * 0.68;
-
-      ctx.fillStyle = "rgba(5, 10, 22, 0.92)";
-      ctx.strokeStyle = z.id === selectedId ? "#ffe194" : "#38e8ff";
+    if (hovered) {
+      const sx = x(hovered.c), sy = y(hovered.r);
+      const tag = hovered.g + "  ·  " + hovered.name;
+      ctx.font = "600 12px sans-serif";
+      const tw = Math.min(width - 8, ctx.measureText(tag).width + 22);
+      const lx = clamp(sx, tw / 2 + 4, width - tw / 2 - 4);
+      const d = (hovered.pk ? 1.5 : .5) * cs + 18;
+      const ly = sy - d < 18 ? sy + d : sy - d;
+      ctx.fillStyle = "#070c14";
+      ctx.strokeStyle = PALETTE[hovered.t].color;
       ctx.lineWidth = 1;
-      ctx.fillRect(lx - tw / 2, ty - 9, tw, 18);
-      ctx.strokeRect(lx - tw / 2, ty - 9, tw, 18);
-      ctx.fillStyle = z.id === selectedId ? "#ffe194" : "#eef5ff";
-      ctx.textAlign = "center";
-      ctx.textBaseline = "middle";
-      ctx.fillText(tag, lx, ty);
+      ctx.fillRect(lx - tw / 2, ly - 14, tw, 28);
+      ctx.strokeRect(lx - tw / 2, ly - 14, tw, 28);
+      ctx.fillStyle = "#fff";
+      ctx.fillText(tag, lx, ly, tw - 10);
     }
   }
+
+  const controls = document.querySelector(".atlas-controls");
+  const readout = document.createElement("output");
+  controls.prepend(readout);
+  const plus = document.getElementById("atlas-zoom-in");
+  const minus = document.getElementById("atlas-zoom-out");
+  const reset = document.getElementById("atlas-reset");
+  const tip = document.querySelector(".atlas-legend-bar .legend-tip");
+  tip.id = "atlas-help";
+  tip.textContent = "Select a sector or use the arrow keys. Zoom with + and −, then drag to pan. Home resets the map.";
+  canvas.tabIndex = 0;
+  canvas.setAttribute("aria-describedby", tip.id);
+  const escapeText = s => String(s).replaceAll("&", "&amp;").replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;").replaceAll('"', "&quot;");
 
   function renderDossier(z) {
-    if (!dossierEl || !z) return;
-    const pal = PALETTE[z.t] || PALETTE.Blue;
-    const rule = RULES[z.t] || RULES.Blue;
-    const lm = z.lm && LANDMARK_META[z.lm] ? LANDMARK_META[z.lm] : null;
-    const hops = Math.max(0, routePath.length - 1);
-
-    const gatesHtml = (z.ex || []).map((targetId) => {
-      const tz = zoneMap.get(targetId);
-      const label = tz ? `${tz.name} (${tz.g})` : targetId;
-      return `<button type="button" class="gate-btn" data-jump="${targetId}">${label}</button>`;
-    }).join("");
-
+    const pal = PALETTE[z.t];
+    const hops = route.length - 1;
+    const rows = [
+      ["Region", z.rg],
+      ["Biome", z.b],
+      ["PvP", z.np ? "Free-for-all · No parties" : pal.pvp],
+      ["Ore", pal.ores],
+      ["From Hearthwell", hops < 0 ? "No route" : hops === 0 ? "Starting point" : hops + (hops === 1 ? " jump" : " jumps")]
+    ];
+    const gates = z.ex.map(id => zoneMap.get(id)).filter(Boolean);
+    dossierEl.style.setProperty("--sector", pal.color);
     dossierEl.innerHTML = `
-      <div>
-        <div class="dossier-pill" style="background:${pal.rim}22;border:1px solid ${pal.rim}99;color:${pal.rim}">
-          ● ${z.t.toUpperCase()} · ${z.g}${lm ? ` · ${lm.label.toUpperCase()}` : ""}
-        </div>
-        <h3 class="dossier-title">${z.name.toUpperCase()}</h3>
-        <div class="dossier-sub">
-          ID: <code>${z.id}</code> · <strong>${z.m}</strong> / ${z.rg}
-        </div>
-        <div class="dossier-rows">
-          <div class="dossier-row"><span>Biome</span><strong>${z.b}</strong></div>
-          <div class="dossier-row"><span>PvP Ruleset</span><strong>${z.np ? "Free-For-All (No Party)" : rule.pvp}</strong></div>
-          <div class="dossier-row"><span>Sector Ceiling</span><strong>100 Pilots / Zone</strong></div>
-          <div class="dossier-row"><span>Primary Ore</span><strong>${rule.ores}</strong></div>
-          <div class="dossier-row"><span>PvE Loot Reward</span><strong>${rule.bounty}</strong></div>
-          <div class="dossier-row"><span>Respawn Timer</span><strong>${rule.respawn}</strong></div>
-          <div class="dossier-row"><span>Route from Hearthwell</span><strong style="color:var(--gold-bright)">${hops === 0 ? "Origin Citadel (A1)" : `${hops} Warp Jumps`}</strong></div>
-        </div>
-        <div>
-          <div style="font-family:var(--font-tech);font-size:0.78rem;letter-spacing:0.15em;color:var(--gold);text-transform:uppercase">
-            Connected Jump Gates (${(z.ex || []).length})
-          </div>
-          <div class="jump-gates">${gatesHtml || "<span style='color:var(--text-muted)'>No Gates</span>"}</div>
-        </div>
-      </div>
-      <div style="margin-top:16px;padding-top:12px;border-top:1px solid rgba(116,178,255,0.12);font-size:0.8rem;color:var(--text-muted)">
-        1-to-1 sync with <code>map_manifest.json</code> &amp; <code>OpenWorldWorldMapRenderer.cs</code> emblems.
-      </div>
-    `;
-
-    dossierEl.querySelectorAll("[data-jump]").forEach((btn) => {
-      btn.addEventListener("click", () => focusSector(btn.dataset.jump));
-    });
+      <p class="dossier-pill">${escapeText(z.g)} · ${escapeText(z.t)} sector</p>
+      <h3 class="dossier-title">${escapeText(z.name)}</h3>
+      <p class="dossier-sub">${escapeText([landmarks[z.lm], z.m].filter(Boolean).join(" · "))}</p>
+      <dl class="dossier-rows">${rows.map(([key, value]) => `<div><dt>${key}</dt><dd>${escapeText(value)}</dd></div>`).join("")}</dl>
+      ${hops > 0 ? `<button type="button" class="path-toggle" aria-pressed="${showPath}">${showPath ? "Hide" : "Show"} shortest path</button>` : ""}
+      <h4>Jump gates · ${gates.length}</h4>
+      <div class="jump-gates">${gates.map(g => `
+        <button type="button" class="gate-btn" data-jump="${escapeText(g.id)}" style="--gate:${PALETTE[g.t].color}">
+          <b>${escapeText(g.g)}</b>${escapeText(g.name)}<span aria-hidden="true">→</span>
+        </button>`).join("")}</div>`;
+    readout.textContent = z.g + " · " + z.name;
   }
 
-  function focusSector(id, autoZoom = false) {
-    const z = zoneMap.get(id);
+  function setFilter(filter) {
+    activeFilter = filter;
+    for (const btn of filterBtns) {
+      btn.classList.toggle("active", btn.dataset.filter === filter);
+      btn.setAttribute("aria-pressed", String(btn.dataset.filter === filter));
+    }
+    requestDraw();
+  }
+
+  function zoom(value, cx, cy) {
+    const { x, y } = board();
+    const centerX = width / 2 + 8, centerY = height / 2 + 8;
+    const k = clamp(value, 1, 5) / scale;
+    cx ??= clamp(x(selected.c), 24, width);
+    cy ??= clamp(y(selected.r), 24, height);
+    offsetX = offsetX * k + (cx - centerX) * (1 - k);
+    offsetY = offsetY * k + (cy - centerY) * (1 - k);
+    scale = clamp(value, 1, 5);
+    if (scale === 1) offsetX = offsetY = 0;
+    canvas.classList.toggle("zoomed", scale > 1);
+    plus.disabled = scale === 5;
+    minus.disabled = scale === 1;
+    hovered = null;
+    requestDraw();
+  }
+
+  function select(z, center = false) {
     if (!z) return;
-    selectedId = id;
-    routePath = findShortestPath(startId, id);
-    routeEdgeSet = new Set();
-    for (let i = 0; i < routePath.length - 1; i++) {
-      routeEdgeSet.add(edgeKey(routePath[i], routePath[i + 1]));
+    selected = z;
+    if (!matchesFilter(z)) setFilter("ALL");
+    if (center) {
+      const { cs } = board();
+      offsetX = ((COLS - 1) / 2 - z.c) * cs;
+      offsetY = ((ROWS - 1) / 2 - z.r) * cs;
     }
-    if (autoZoom) {
-      scale = Math.max(scale, 1.85);
-      const cs = cellSize();
-      offsetX = (COLS / 2 - (z.c + 0.5)) * cs;
-      offsetY = (ROWS / 2 - (z.r + 0.5)) * cs;
-    }
+    hovered = null;
+    route = findShortestPath(startId, z.id);
     renderDossier(z);
-    draw();
+    requestDraw();
   }
 
-  function pickAt(clientX, clientY) {
-    const rect = canvas.getBoundingClientRect();
-    const mx = clientX - rect.left;
-    const my = clientY - rect.top;
-    const { cs } = boardOrigin();
-    for (let i = 0; i < atlas.zones.length; i++) {
-      const z = atlas.zones[i];
-      const { sx, sy } = zoneScreenCenter(z);
-      const half = z.pk ? cs * 1.48 : cs * 0.45;
-      if (Math.abs(mx - sx) <= half && Math.abs(my - sy) <= half) return z;
+  function resetMap() {
+    searchInput.value = "";
+    results.hidden = true;
+    setFilter("ALL");
+    showPath = false;
+    zoom(1);
+    select(zoneMap.get(startId));
+  }
+
+  dossierEl.addEventListener("click", e => {
+    const gate = e.target.closest("[data-jump]");
+    if (gate) {
+      select(zoneMap.get(gate.dataset.jump), true);
+      if (e.detail === 0) canvas.focus();
+    } else if (e.target.closest(".path-toggle")) {
+      showPath = !showPath;
+      const btn = e.target.closest(".path-toggle");
+      btn.textContent = showPath ? "Hide shortest path" : "Show shortest path";
+      btn.setAttribute("aria-pressed", String(showPath));
+      if (showPath) zoom(1);
+      requestDraw();
     }
-    return null;
-  }
+  });
 
-  canvas.addEventListener("pointerdown", (e) => {
-    dragging = true;
-    movedDistance = 0;
-    dragStart = { x: e.clientX - offsetX, y: e.clientY - offsetY };
+  let drag;
+  function pick(e) {
+    const bounds = canvas.getBoundingClientRect();
+    const { ox, oy, cs } = board();
+    const x = e.clientX - bounds.left, y = e.clientY - bounds.top;
+    if (x < 21 || y < 21) return null;
+    return grid.get(Math.floor((x - ox) / cs) + "," + Math.floor((y - oy) / cs)) || null;
+  }
+  canvas.addEventListener("pointerdown", e => {
+    if (!e.isPrimary || e.button !== 0) return;
     canvas.setPointerCapture(e.pointerId);
+    drag = {id: e.pointerId, x: e.clientX, y: e.clientY, ox: offsetX, oy: offsetY, moved: false};
   });
-
-  canvas.addEventListener("pointermove", (e) => {
-    if (dragging) {
-      const nx = e.clientX - dragStart.x;
-      const ny = e.clientY - dragStart.y;
-      movedDistance += Math.hypot(nx - offsetX, ny - offsetY);
-      offsetX = nx;
-      offsetY = ny;
-      draw();
-      return;
-    }
-    const hit = pickAt(e.clientX, e.clientY);
-    const nextHover = hit ? hit.id : null;
-    if (nextHover !== hoveredId) {
-      hoveredId = nextHover;
-      canvas.style.cursor = hit ? "pointer" : "grab";
-      draw();
+  canvas.addEventListener("pointermove", e => {
+    if (drag && drag.id === e.pointerId) {
+      const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+      if (Math.hypot(dx, dy) > 5) drag.moved = true;
+      if (!drag.moved) return;
+      hovered = null;
+      offsetX = drag.ox + dx;
+      offsetY = drag.oy + dy;
+      requestDraw();
+    } else if (!drag && e.pointerType === "mouse") {
+      const next = pick(e);
+      if (next !== hovered) { hovered = next; requestDraw(); }
     }
   });
-
-  canvas.addEventListener("pointerup", (e) => {
-    dragging = false;
-    if (movedDistance < 6) {
-      const hit = pickAt(e.clientX, e.clientY);
-      if (hit) focusSector(hit.id);
-    }
+  canvas.addEventListener("pointerup", e => {
+    if (!drag || drag.id !== e.pointerId) return;
+    if (!drag.moved) select(pick(e));
+    drag = null;
   });
-
-  canvas.addEventListener("wheel", (e) => {
+  canvas.addEventListener("lostpointercapture", e => { if (drag?.id === e.pointerId) drag = null; });
+  canvas.addEventListener("pointerleave", () => { hovered = null; requestDraw(); });
+  canvas.addEventListener("wheel", e => {
+    if (!e.shiftKey || !e.cancelable || e.ctrlKey || e.metaKey) return;
+    const bounds = canvas.getBoundingClientRect();
     e.preventDefault();
-    const factor = e.deltaY < 0 ? 1.15 : 0.87;
-    scale = Math.max(0.85, Math.min(3.5, scale * factor));
-    draw();
+    zoom(scale * ((e.deltaY || e.deltaX) < 0 ? 1.2 : 1 / 1.2), e.clientX - bounds.left, e.clientY - bounds.top);
   }, { passive: false });
-
-  document.getElementById("atlas-zoom-in")?.addEventListener("click", () => {
-    scale = Math.min(3.5, scale * 1.25); draw();
-  });
-  document.getElementById("atlas-zoom-out")?.addEventListener("click", () => {
-    scale = Math.max(0.85, scale * 0.8); draw();
-  });
-  document.getElementById("atlas-reset")?.addEventListener("click", () => {
-    scale = 1; offsetX = 0; offsetY = 0; focusSector(startId);
-  });
-
-  filterBtns.forEach((btn) => {
-    btn.addEventListener("click", () => {
-      filterBtns.forEach((b) => b.classList.remove("active"));
-      btn.classList.add("active");
-      activeFilter = btn.dataset.filter;
-      draw();
-    });
+  plus.addEventListener("click", () => zoom(scale * 1.5));
+  minus.addEventListener("click", () => zoom(scale / 1.5));
+  reset.addEventListener("click", resetMap);
+  const arrows = { ArrowLeft: [-1, 0], ArrowUp: [0, -1], ArrowRight: [1, 0], ArrowDown: [0, 1] };
+  canvas.addEventListener("keydown", e => {
+    if (e.altKey || e.ctrlKey || e.metaKey) return;
+    if (arrows[e.key]) {
+      const [dx, dy] = arrows[e.key];
+      const step = selected.pk ? 2 : 1;
+      select(grid.get((selected.c + dx * step) + "," + (selected.r + dy * step)), true);
+    } else if (e.key === "+" || e.key === "=") zoom(scale * 1.5);
+    else if (e.key === "-") zoom(scale / 1.5);
+    else if (e.key === "Home") resetMap();
+    else return;
+    e.preventDefault();
   });
 
-  if (searchInput) {
-    searchInput.addEventListener("keydown", (e) => {
-      if (e.key !== "Enter") return;
-      const q = searchInput.value.trim().toLowerCase();
-      if (!q) return;
-      const match = atlas.zones.find((z) => z.id.toLowerCase() === q || z.name.toLowerCase() === q || z.g.toLowerCase() === q)
-        || atlas.zones.find((z) => z.name.toLowerCase().includes(q) || z.id.toLowerCase().includes(q));
-      if (match) focusSector(match.id, true);
-    });
-  }
+  for (const btn of filterBtns) btn.addEventListener("click", () => {
+    setFilter(btn.dataset.filter);
+    showPath = false;
+    zoom(1);
+    select(matchesFilter(selected) ? selected : atlas.zones.find(matchesFilter));
+  });
 
-  let lastTick = 0;
-  function animateVortex(ts) {
-    if (!document.hidden && ts - lastTick > 50) {
-      animTime = ts * 0.001;
-      lastTick = ts;
-      draw();
+  const results = document.createElement("div");
+  results.className = "atlas-results";
+  searchInput.after(results);
+  searchInput.autocomplete = "off";
+  function search() {
+    const q = searchInput.value.trim().toLowerCase();
+    results.replaceChildren();
+    results.hidden = !q;
+    if (!q) return;
+    const coord = /^([a-u])(\d{1,2})$/.exec(q);
+    const exact = coord ? grid.get((q.charCodeAt(0) - 97) + "," + (Number(coord[2]) - 1)) :
+      atlas.zones.find(z => [z.g, z.id, z.name].some(s => s.toLowerCase() === q));
+    const hits = exact ? [exact] : atlas.zones.filter(z => [z.name,z.id,z.g].some(s => s.toLowerCase().includes(q))).slice(0,6);
+    if (!hits.length) results.textContent = "No matching sectors";
+    for (const z of hits) {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.textContent = z.g + " · " + z.name;
+      // Keep focus in the field until the selection is committed, including in Safari.
+      btn.addEventListener("mousedown", e => e.preventDefault());
+      btn.addEventListener("click", () => {
+        searchInput.value = z.name;
+        results.hidden = true;
+        zoom(Math.max(1.5, scale));
+        select(z, true);
+        canvas.focus({ preventScroll: true });
+      });
+      results.append(btn);
     }
-    requestAnimationFrame(animateVortex);
   }
-
-  window.addEventListener("resize", resize);
+  searchInput.addEventListener("input", search);
+  searchInput.addEventListener("focus", search);
+  searchInput.parentElement.addEventListener("focusout", e => {
+    if (!searchInput.parentElement.contains(e.relatedTarget)) results.hidden = true;
+  });
+  searchInput.parentElement.addEventListener("keydown", e => {
+    if (e.key === "Escape") { searchInput.focus(); results.hidden = true; return; }
+    if (results.hidden) return;
+    if (e.key === "Enter" && e.target === searchInput) {
+      e.preventDefault();
+      results.firstElementChild?.click();
+    } else if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+      e.preventDefault();
+      const next = e.target === searchInput ? results.firstElementChild :
+        e.key === "ArrowDown" ? e.target.nextElementSibling : e.target.previousElementSibling;
+      (next || searchInput).focus();
+    }
+  });
   renderLegendCanvases();
+  resetMap();
   resize();
-  focusSector("central_pk_zone");
-  requestAnimationFrame(animateVortex);
+  new ResizeObserver(resize).observe(canvas);
 })();

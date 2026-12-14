@@ -1,20 +1,27 @@
-# UNBOUND SUNS — Official Game Portal & Polar Web Shop (−30% Global USD)
+# Unbound Suns web portal
 
-Official web portal for **Unbound Suns** (`com.aetherforge.unboundsuns`) by **AetherForge Interactive**, deployed exclusively on **Cloudflare Pages** (`https://unboundsuns.pages.dev`) with whole-site edge regional enforcement.
+The production host is [Cloudflare Pages](https://unboundsuns.pages.dev/). This checkout has no bundling step. The English homepage links directly to the [Android listing](https://www.taptap.io/app/34309998). Update the static links and `assets/js/config.js` together if the listing changes.
 
-## Live Features (Audited Against Unity & Server Codebase)
-- **Cinematic Space Hero (`index.html`)**: High-res Dyson Halo key art layered with a Three.js r164 WebGL additive starfield & orbital solar ring, showcasing the apex **T5 Abyssal Dreadnought** (`fns7.png`).
-- **Exact 21×17 Galactic Sector Matrix Star Chart**: Built 1-to-1 from `Assets/Resources/OpenWorld/map_manifest.json` & `OpenWorldWorldMapRenderer.cs` (**349 sectors**, **656 warp routes**, **16 Orbital Citadels**, **24 Tactical Landmarks**, and the animated **3×3 Central PK Zone** at `J8–L10` with shortest-path route plotter from **Hearthwell (A1)**).
-- **Interactive Citadel Fleet Hangar**: All **5 playable progression warships** (`T1 Frontier Frigate` → `T5 Abyssal Dreadnought`) matching `OpenWorldCitadelRules.cs` sprites, crafting recipes, and Armada Crest redemptions.
-- **Four Security Frontiers & Sovereign Banners**: Exact PvP rules (Blue safe, Yellow knockdown `8% durability + 10% ore scatter`, Red/Black full-loot), exact server PvE payouts, and all 3 server-audited banners.
-- **Standalone Polar Global USD Web Shop (`shop.html`, −30% vs In-App Store)**:
-  - All **9 official Citadel SKUs** priced **~30% lower** than mobile store pricing (`$0.69` – `$69.99` USD).
-  - Official **Polar Merchant of Record** server-side Checkout (`POST /api/billing/polar/checkout` → Polar Hosted Checkout with Visa, Mastercard, Apple Pay & Google Pay, global tax compliance).
-  - Cryptographic backend webhook on `UnboundSuns.Server` (`POST /api/billing/polar/webhook` verifying Standard Webhooks HMAC-SHA256 signature, idempotent SQLite credit, and automatic refund clawback).
-- **Compliance & Regional Controls (`functions/_middleware.js`, `_headers`, `privacy.html`, `terms.html`, `support.html`)**:
-  - Whole-site Cloudflare Edge geo-block (`HTTP 451`) for Vietnam across all pages and API routes (exempting only `POST /api/billing/polar/webhook`), backed by server-side VN IP enforcement on `UnboundSuns.Server`.
-  - Strict security headers (`HSTS`, `CSP`, `X-Frame-Options: DENY`, `Referrer-Policy`, `Permissions-Policy`).
-  - Public Privacy Policy & 7-day Data Deletion SLA (`ngominhtam1998@gmail.com`).
+## Content and media
+
+* `assets/media/` contains four responsive covers from the game's loading artwork, a social preview, three unaltered gameplay stills and a 38-second video from the fleet capture. Only opening the gameplay viewer requests the video.
+* `assets/data/catalog.js` contains five Foundry hulls, zone rules, draw pools, shop products, guides and FAQs. Recheck hull layout, recipe fees and inventory grants against the matching game and server builds when balancing changes.
+* `assets/data/world-atlas.json` is the exported world chart. Recheck sector, station and landmark counts in the homepage after changing this file. Routes start at Hearthwell. The route overlay is optional.
+* The Latin typefaces are served from `assets/fonts/` with their OFL license files.
+
+## Local review
+
+Serve the static files on loopback, for example with `python -m http.server 8127 --bind 127.0.0.1` from this directory. A static server does not execute Pages Functions. Use isolated mock data for shop, profile and status checks. Avoid live purchases when testing.
+
+Check the navigation and cover controls, viewer playback and dismissal, all hulls and zones, map search (A1, K9), filters and zoom, guide expansion and support categories. Verify keyboard navigation and reduced motion at both desktop and phone widths. Check that the shop stays disabled if the region check fails.
+
+## Hosting and operations
+
+Keep the Pages middleware, API functions and `_headers` together. Vietnam is blocked by default. Only the production hostname can enable the temporary playtest with `UNBOUNDSUNS_VN_PLAYTEST = "1"` under `[env.production.vars]` in `wrangler.toml`. This opens the site, status, registration, sign-in, sign-out, profile and feedback for Vietnamese IPs. It leaves the web shop restricted in Vietnam, including the checkout endpoint. The server-to-server Polar webhook keeps its existing exception.
+
+To close the playtest set that variable to `"0"` and redeploy production. Verify HTTP 451 from Vietnam on the site, health and region endpoints. This switch does not change TapTap distribution or access to the native game server.
+
+The browser uses same-origin requests. Before public release, provision and verify HTTPS between Pages Functions and the game API. The checked-in upstream URLs in `functions/health.js` and `functions/api/[[path]].js` currently use HTTP. Keep origin credentials and Polar secrets out of the public files. Review the existing game server configuration below separately.
 
 ## Server Configuration (Gdata Cloud)
 Configure Polar credentials via a root-only systemd drop-in (`/etc/systemd/system/unboundsuns-trial.service.d/polar.conf` — never commit secrets to git):
@@ -24,4 +31,3 @@ Environment=UNBOUNDSUNS_POLAR_ACCESS_TOKEN=<YOUR_POLAR_ACCESS_TOKEN>
 Environment=UNBOUNDSUNS_POLAR_WEBHOOK_SECRET=<YOUR_POLAR_WEBHOOK_SECRET>
 Environment=UNBOUNDSUNS_POLAR_PRODUCT_MAP={"<polar_product_id>":"citadel_pack_starter",...}
 ```
-> **Note**: Do NOT host duplicate static mirrors on GitHub Pages (which lacks edge geo-blocking). Always serve exclusively from Cloudflare Pages (`https://unboundsuns.pages.dev`).

@@ -1,182 +1,278 @@
-/**
- * Pilot Command Portal (account.html) & Support Center (support.html)
- * Connects cleanly to UnboundSuns.Server when HTTPS apiBase is configured in config.js.
- */
 (function initAccountAndSupport() {
   const cfg = window.UNBOUND_CONFIG || {};
-  const cat = window.UNBOUND_CATALOG || {};
   const apiBase = (cfg.apiBase || "").replace(/\/$/, "");
+  const byId = (id) => document.getElementById(id);
 
   function showMsg(el, cls, text) {
-    if (!el) return;
     el.className = `status-msg show ${cls}`;
     el.textContent = text;
   }
 
-  // ---------- Account Portal ----------
-  const healthBox = document.getElementById("shard-health-box");
+  function showRows(el, rows) {
+    const group = document.createElement("div");
+    group.className = "dossier-rows";
+    group.style.marginBottom = "0";
+    for (const [label, value] of rows) {
+      if (value == null || value === "") continue;
+      const row = document.createElement("div");
+      row.className = "dossier-row";
+      const key = document.createElement("span");
+      key.textContent = label;
+      const item = document.createElement("strong");
+      item.textContent = typeof value === "number" ? value.toLocaleString("en-US") : value;
+      row.append(key, item);
+      group.append(row);
+    }
+    el.replaceChildren(group);
+  }
+
+  const healthBox = byId("shard-health-box");
   if (healthBox) {
-    if (!apiBase) {
-      healthBox.innerHTML = `
-        <div class="dossier-rows" style="margin-bottom:12px">
-          <div class="dossier-row"><span>Global Shard</span><strong>${cfg.shardInfo.name}</strong></div>
-          <div class="dossier-row"><span>Simulation Engine</span><strong>${cfg.shardInfo.tickRate}</strong></div>
-          <div class="dossier-row"><span>Open World Topology</span><strong>${cfg.shardInfo.matrixDims || "21×17"} · ${cfg.shardInfo.sectorCount} Sectors · ${cfg.shardInfo.stationCount} Citadels · ${cfg.shardInfo.landmarkCount || 24} Landmarks</strong></div>
-          <div class="dossier-row"><span>Sector Ceiling</span><strong>${cfg.shardInfo.zonePilotCap} Pilots / Zone</strong></div>
-          <div class="dossier-row"><span>HTTPS API Bridge</span><strong style="color:var(--gold-bright)">Awaiting Custom Domain SSL</strong></div>
-        </div>
-        <div style="font-size:0.84rem;color:var(--text-muted)">
-          Live shard telemetry and web authentication connect over HTTPS via the AETHER-01 gateway.
-        </div>
-      `;
-    } else {
+    healthBox.textContent = apiBase ? "Checking server status…" : "Server status unavailable.";
+    if (apiBase) {
       fetch(`${apiBase}/health`, { cache: "no-store" })
-        .then((r) => r.json())
-        .then((h) => {
-          const u = h.openWorldUdp || {};
-          healthBox.innerHTML = `
-            <div class="dossier-rows" style="margin-bottom:0">
-              <div class="dossier-row"><span>Shard Status</span><strong style="color:var(--green)">ONLINE (Protocol v${h.protocol})</strong></div>
-              <div class="dossier-row"><span>UDP OpenWorld :${u.port || 27777}</span><strong style="color:var(--green)">${u.running ? "RUNNING" : "OFFLINE"}</strong></div>
-              <div class="dossier-row"><span>Active Pilots</span><strong>${u.peers ?? 0} Connected</strong></div>
-              <div class="dossier-row"><span>Zone Pilot Cap</span><strong>${u.maxPeersPerZone ?? 100} / Sector</strong></div>
-              <div class="dossier-row"><span>UDP Auth Ticket</span><strong>${u.requireAuthTicket ? "ENFORCED" : "OPTIONAL"}</strong></div>
-            </div>
-          `;
+        .then(async (response) => {
+          if (response.status === 451) {
+            healthBox.textContent = "The game is unavailable in your region.";
+            return;
+          }
+          const data = await response.json();
+          const world = data.openWorldUdp;
+          if (!response.ok || data.status !== "ok" || typeof world?.running !== "boolean") {
+            throw new Error("Missing server status");
+          }
+          showRows(healthBox, [
+            ["Open world", world.running ? "Online" : "Offline"],
+            ["Pilots online", world.running ? world.peers : null],
+            ["Pilots per sector", world.maxPeersPerZone]
+          ]);
         })
-        .catch(() => {
-          healthBox.innerHTML = `<div class="status-msg show err">Could not reach live shard endpoint at <code>${apiBase}/health</code>.</div>`;
-        });
+        .catch(() => { healthBox.textContent = "Could not check server status. Try again later."; });
     }
   }
 
-  const authForm = document.getElementById("pilot-auth-form");
-  const authMsg = document.getElementById("pilot-auth-msg");
-  const profileOut = document.getElementById("pilot-profile-out");
-
+  const authForm = byId("pilot-auth-form");
   if (authForm) {
-    authForm.addEventListener("submit", async (e) => {
-      e.preventDefault();
-      const mode = document.getElementById("auth-mode")?.value || "login";
-      const username = (document.getElementById("auth-user")?.value || "").trim();
-      const password = document.getElementById("auth-pass")?.value || "";
+    const mode = byId("auth-mode");
+    const user = byId("auth-user");
+    const pass = byId("auth-pass");
+    const submit = authForm.querySelector('button[type="submit"]');
+    const msg = byId("pilot-auth-msg");
+    const profile = byId("pilot-profile-out");
 
-      if (username.length < 3 || password.length < 8) {
-        showMsg(authMsg, "err", "Username must be at least 3 characters and password at least 8 characters.");
+    function clearProfile() {
+      msg.className = "status-msg";
+      msg.textContent = "";
+      profile.replaceChildren();
+    }
+
+    function syncMode() {
+      clearProfile();
+      const register = mode.value === "register";
+      submit.textContent = register ? "Create account" : "Sign in";
+      byId("auth-hint").hidden = !register;
+      user.maxLength = register ? 24 : 32;
+      pass.autocomplete = register ? "new-password" : "current-password";
+    }
+    syncMode();
+    mode.addEventListener("change", syncMode);
+    user.addEventListener("input", clearProfile);
+
+    authForm.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      if (submit.disabled) return;
+      clearProfile();
+      const register = mode.value === "register";
+      const username = user.value.trim();
+      const password = pass.value;
+      if (username.length < 3 || (register && !/^[A-Za-z0-9_-]{3,24}$/.test(username))) {
+        showMsg(msg, "err", register ? byId("auth-hint").textContent : "Enter a username of at least 3 characters.");
+        user.focus();
         return;
       }
       if (!apiBase) {
-        showMsg(authMsg, "info", "Direct browser authentication activates automatically once your HTTPS API domain is configured in assets/js/config.js (browsers block HTTPS -> HTTP mixed-content calls). Players can log in directly from the Android / PC game client right now.");
+        showMsg(msg, "info", "Web sign-in is unavailable. Please use the game to access your account.");
         return;
       }
 
-      showMsg(authMsg, "info", "Authenticating with AETHER-01 PBKDF2 Auth Server...");
+      submit.disabled = mode.disabled = true;
+      user.readOnly = pass.readOnly = true;
+      showMsg(msg, "info", register ? "Creating your account…" : "Signing in…");
+      let authenticated = false;
       try {
-        const endpoint = mode === "register" ? "/api/auth/register" : "/api/auth/login";
-        const resp = await fetch(`${apiBase}${endpoint}`, {
+        const endpoint = register ? "/api/auth/register" : "/api/auth/login";
+        const response = await fetch(`${apiBase}${endpoint}`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ username, password })
         });
-        const data = await resp.json();
-        if (!resp.ok) {
-          showMsg(authMsg, "err", data.message || data.code || `Authentication rejected (HTTP ${resp.status}).`);
+        const data = await response.json();
+        if (!response.ok || !data.token) {
+          showMsg(msg, "err", data.message || "Could not access your account. Check your details and try again.");
           return;
         }
-        showMsg(authMsg, "ok", `Authenticated as ${data.displayName || username}! Loading authoritative pilot ledger...`);
+        authenticated = true;
+        pass.value = "";
+        if (register) {
+          mode.value = "login";
+          syncMode();
+        }
+        showMsg(msg, "info", "Loading your pilot profile…");
         const meResp = await fetch(`${apiBase}/api/me`, {
-          headers: { Authorization: `Bearer ${data.token}` }
+          headers: { Authorization: `Bearer ${data.token}` },
+          cache: "no-store"
         });
         const me = await meResp.json();
-        if (profileOut && meResp.ok) {
-          profileOut.innerHTML = `
-            <div class="panel-box" style="margin-top:18px;border-color:rgba(56,242,158,0.4)">
-              <div class="eyebrow" style="margin-bottom:8px">LIVE PILOT LEDGER</div>
-              <div class="dossier-rows" style="margin-bottom:0">
-                <div class="dossier-row"><span>Pilot ID</span><strong>${me.accountId}</strong></div>
-                <div class="dossier-row"><span>Display Name</span><strong>${me.displayName}</strong></div>
-                <div class="dossier-row"><span>Silver Credits</span><strong style="color:var(--cyan)">${Number(me.credits || 0).toLocaleString()}</strong></div>
-                <div class="dossier-row"><span>Gold Reserve</span><strong style="color:var(--gold-bright)">${Number(me.gold || 0).toLocaleString()}</strong></div>
-                <div class="dossier-row"><span>Station</span><strong>${me.station || "station_a"}</strong></div>
-                <div class="dossier-row"><span>Inventory Items</span><strong>${(me.inventory || []).length} Unique SKUs</strong></div>
-              </div>
-            </div>
-          `;
-        }
+        if (!meResp.ok || !me.accountId) throw new Error("Missing profile");
+        showRows(profile, [
+          ["Account ID", me.accountId],
+          ["Pilot", me.displayName],
+          ["Silver", me.credits],
+          ["Gold", me.gold],
+          ["Sovereign Seals", me.sovereignSeals],
+          ["Station", me.stationId || me.station],
+          ["Inventory types", Array.isArray(me.inventory) ? me.inventory.length : null]
+        ]);
+        showMsg(msg, "ok", register ? "Account created. Your pilot profile is below." : "Pilot profile loaded.");
+        const hide = document.createElement("button");
+        hide.type = "button";
+        hide.className = "btn btn-ghost btn-sm";
+        hide.style.marginTop = "16px";
+        hide.textContent = "Clear profile";
+        hide.addEventListener("click", () => {
+          clearProfile();
+          user.value = "";
+          user.focus();
+        });
+        profile.append(hide);
       } catch (_) {
-        showMsg(authMsg, "err", "Network error connecting to API server. Verify CORS and HTTPS configuration.");
+        const state = register ? "Your account was created." : "You signed in.";
+        showMsg(msg, "err", authenticated
+          ? `${state} Your profile could not be loaded. Try signing in again later.`
+          : "Could not connect to the account service. Try again later.");
+      } finally {
+        submit.disabled = mode.disabled = false;
+        user.readOnly = pass.readOnly = false;
       }
     });
   }
 
-  // ---------- Support Center FAQ + Ticket Form ----------
-  const faqMount = document.getElementById("faq-list");
-  if (faqMount && cat.faqs) {
-    faqMount.innerHTML = cat.faqs.map((f, idx) => `
-      <div class="faq-item ${idx === 0 ? "open" : ""}">
-        <button type="button" class="faq-q" aria-expanded="${idx === 0}">
-          <span>${f.q}</span>
-          <span style="color:var(--cyan);font-size:1.25rem">${idx === 0 ? "−" : "+"}</span>
-        </button>
-        <div class="faq-a">${f.a}</div>
-      </div>
-    `).join("");
-
-    faqMount.addEventListener("click", (e) => {
-      const btn = e.target.closest(".faq-q");
-      if (!btn) return;
-      const item = btn.parentElement;
-      const open = item.classList.toggle("open");
-      btn.setAttribute("aria-expanded", String(open));
-      btn.lastElementChild.textContent = open ? "−" : "+";
+  const faqMount = byId("faq-list");
+  const faqs = window.UNBOUND_CATALOG?.faqs;
+  if (faqMount && faqs) {
+    faqs.forEach(({ q, a }, index) => {
+      const item = document.createElement("div");
+      const button = document.createElement("button");
+      const question = document.createElement("span");
+      const icon = document.createElement("span");
+      const answer = document.createElement("div");
+      item.className = "faq-item";
+      button.type = "button";
+      button.className = "faq-q";
+      question.textContent = q;
+      icon.setAttribute("aria-hidden", "true");
+      icon.style.color = "var(--cyan)";
+      answer.id = `faq-answer-${index}`;
+      answer.className = "faq-a";
+      answer.textContent = a;
+      button.setAttribute("aria-controls", answer.id);
+      function setOpen(open) {
+        item.classList.toggle("open", open);
+        button.setAttribute("aria-expanded", String(open));
+        icon.textContent = open ? "−" : "+";
+      }
+      setOpen(index === 0);
+      button.addEventListener("click", () => setOpen(!item.classList.contains("open")));
+      button.append(question, icon);
+      item.append(button, answer);
+      faqMount.append(item);
     });
   }
 
-  const supportForm = document.getElementById("support-form");
-  const supportMsg = document.getElementById("support-msg");
+  const supportForm = byId("support-form");
   if (supportForm) {
-    supportForm.addEventListener("submit", async (e) => {
-      e.preventDefault();
-      const category = document.getElementById("sup-cat")?.value || "bug";
-      const pilot = (document.getElementById("sup-pilot")?.value || "").trim();
-      const message = (document.getElementById("sup-msg")?.value || "").trim();
-      if (!message || message.length < 10) {
-        showMsg(supportMsg, "err", "Please describe your issue or request in at least 10 characters.");
+    const submit = supportForm.querySelector('button[type="submit"]');
+    const msg = byId("support-msg");
+    const category = byId("sup-cat");
+    const pilot = byId("sup-pilot");
+    const details = byId("sup-msg");
+    const email = byId("support-email");
+    if (cfg.supportEmail) email.href = `mailto:${cfg.supportEmail}`;
+    const hints = {
+      bug: "Include your device, game version and steps to reproduce the problem.",
+      account: "Tell us what you tried and include the exact error message.",
+      billing: "Include your order reference, date of purchase and the item you bought.",
+      beta: "Tell us your platform, region and which step is blocking you.",
+      anticheat: "Include the time, sector and what happened.",
+      data_deletion: "Describe your deletion request. Once completed, deletion is permanent and includes your ships and currencies."
+    };
+    const topic = new URLSearchParams(window.location.search).get("category");
+    if ([...category.options].some((option) => option.value === topic)) category.value = topic;
+    function syncCategory() {
+      pilot.required = category.value === "data_deletion";
+      byId("pilot-optional").hidden = pilot.required;
+      byId("support-hint").textContent = hints[category.value];
+      submit.textContent = pilot.required ? "Request deletion" : "Send report";
+    }
+    syncCategory();
+    category.addEventListener("change", syncCategory);
+
+    supportForm.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      if (submit.disabled) return;
+      const type = category.value;
+      const name = pilot.value.trim();
+      const message = details.value.trim();
+      if (pilot.required && !name) {
+        showMsg(msg, "err", "Enter the username or account ID for this request.");
+        pilot.focus();
+        return;
+      }
+      if (message.length < 10) {
+        showMsg(msg, "err", "Please describe your request in at least 10 characters.");
+        details.focus();
         return;
       }
 
       if (apiBase) {
+        submit.disabled = category.disabled = true;
+        pilot.readOnly = details.readOnly = true;
+        showMsg(msg, "info", "Sending your report…");
         try {
-          const resp = await fetch(`${apiBase}/api/feedback`, {
+          const response = await fetch(`${apiBase}/api/feedback`, {
             method: "POST",
             headers: { "Content-Type": "application/json" },
+            // FeedbackRequest stores no category field. Keep the topic in the 1,000-character message.
             body: JSON.stringify({
-              category,
-              pilotName: pilot || "WebVisitor",
+              pilotName: name || "WebVisitor",
               zoneId: "web_portal",
-              message
+              message: `[${type}] ${message}`
             })
           });
-          if (resp.ok) {
-            showMsg(supportMsg, "ok", "Dispatch received! Our support & engineering team has logged your ticket on the shard server.");
+          const data = await response.json();
+          if (response.ok && data.id) {
+            showMsg(msg, "ok", `Report received. Keep this reference for follow-up — ${data.id}`);
             supportForm.reset();
+            syncCategory();
             return;
           }
         } catch (_) {
-          // Fall through to mailto guidance
+          // Keep the original text available for email.
+        } finally {
+          submit.disabled = category.disabled = false;
+          pilot.readOnly = details.readOnly = false;
         }
       }
 
-      const subject = encodeURIComponent(`[Unbound Suns ${category.toUpperCase()}] ${pilot || "Pilot Inquiry"}`);
-      const body = encodeURIComponent(`Pilot ID / Username: ${pilot || "N/A"}\nCategory: ${category}\n\nDetails:\n${message}`);
-      showMsg(supportMsg, "ok", `Ticket prepared. Click below or email ${cfg.supportEmail} directly — verified Data Deletion requests are completed within 7 days.`);
+      const subject = encodeURIComponent(`[Unbound Suns] ${category.selectedOptions[0].text}`);
+      const body = encodeURIComponent(`Pilot: ${name || "N/A"}\n\n${message}`);
+      showMsg(msg, "err", "We couldn’t confirm delivery. You can send your report by email instead.");
       const link = document.createElement("a");
-      link.href = `mailto:${cfg.supportEmail}?subject=${subject}&body=${body}`;
+      link.href = `${email.href}?subject=${subject}&body=${body}`;
       link.className = "btn btn-cyan btn-sm";
       link.style.marginTop = "10px";
-      link.textContent = "Open Email Dispatch";
-      supportMsg.appendChild(document.createElement("br"));
-      supportMsg.appendChild(link);
+      link.textContent = "Draft email";
+      msg.append(document.createElement("br"), link);
     });
   }
 })();
